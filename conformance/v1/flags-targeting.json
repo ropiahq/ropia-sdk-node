@@ -1,0 +1,1686 @@
+{
+  "description": "Targeting: operators, rule matching, context lookup, value-to-string and segments.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "op-equals",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "operator": "equals",
+                  "value": "pro"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "op-not-equals",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "operator": "not_equals",
+                  "value": "free"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "op-contains",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "operator": "contains",
+                  "value": "@acme."
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "op-in",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "region",
+                  "operator": "in",
+                  "value": " eu ,, uk,"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "match-all",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "operator": "equals",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "region",
+                  "operator": "equals",
+                  "value": "eu"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "match-any",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "operator": "equals",
+                  "value": "pro"
+                },
+                {
+                  "attribute": "region",
+                  "operator": "equals",
+                  "value": "eu"
+                }
+              ],
+              "id": "r",
+              "match": "any",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "no-conditions",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "first-match-wins",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "operator": "equals",
+                  "value": "pro"
+                }
+              ],
+              "id": "rule_a",
+              "match": "all",
+              "name": "rule_a"
+            },
+            {
+              "conditions": [
+                {
+                  "attribute": "region",
+                  "operator": "equals",
+                  "value": "eu"
+                }
+              ],
+              "id": "rule_b",
+              "match": "all",
+              "name": "rule_b"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "nested",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "equals",
+                  "value": "pro"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "deep",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.account.tier",
+                  "operator": "equals",
+                  "value": "gold"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "number",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "seats",
+                  "operator": "equals",
+                  "value": "5"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "decimal",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "ratio",
+                  "operator": "equals",
+                  "value": "1.5"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "negative",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "delta",
+                  "operator": "equals",
+                  "value": "-0.25"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "small",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "rate",
+                  "operator": "equals",
+                  "value": "0.0000001"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "large",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "big",
+                  "operator": "equals",
+                  "value": "1e+21"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "large-plain",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "big",
+                  "operator": "equals",
+                  "value": "100000000000000000000"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "boolean",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "beta",
+                  "operator": "equals",
+                  "value": "true"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "beta-testers"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-or",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "paid"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-refs",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "paid-beta"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-nested",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "paid-beta-eu"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-missing-ref",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "refers-to-missing"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-absent",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "ghost"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-empty",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "empty"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-loop",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "loop-a"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-depth-10",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "chain-3"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "segment-depth-11",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "chain-2"
+        }
+      }
+    ],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [
+      {
+        "id": "beta-testers",
+        "referencedSegmentIds": [],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "user.beta_tester",
+                "operator": "equals",
+                "value": "true"
+              }
+            ],
+            "id": "s1",
+            "match": "all",
+            "name": "s1"
+          }
+        ]
+      },
+      {
+        "id": "paid",
+        "referencedSegmentIds": [],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "plan",
+                "operator": "equals",
+                "value": "pro"
+              }
+            ],
+            "id": "s2",
+            "match": "all",
+            "name": "s2"
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "plan",
+                "operator": "equals",
+                "value": "enterprise"
+              }
+            ],
+            "id": "s3",
+            "match": "all",
+            "name": "s3"
+          }
+        ]
+      },
+      {
+        "id": "paid-beta",
+        "referencedSegmentIds": [
+          "beta-testers",
+          "paid"
+        ],
+        "rules": []
+      },
+      {
+        "id": "paid-beta-eu",
+        "referencedSegmentIds": [
+          "paid-beta"
+        ],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "region",
+                "operator": "in",
+                "value": "eu, uk"
+              }
+            ],
+            "id": "s4",
+            "match": "all",
+            "name": "s4"
+          }
+        ]
+      },
+      {
+        "id": "refers-to-missing",
+        "referencedSegmentIds": [
+          "ghost"
+        ],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "plan",
+                "operator": "equals",
+                "value": "pro"
+              }
+            ],
+            "id": "s5",
+            "match": "all",
+            "name": "s5"
+          }
+        ]
+      },
+      {
+        "id": "empty",
+        "referencedSegmentIds": [],
+        "rules": []
+      },
+      {
+        "id": "loop-a",
+        "referencedSegmentIds": [
+          "loop-b"
+        ],
+        "rules": []
+      },
+      {
+        "id": "loop-b",
+        "referencedSegmentIds": [
+          "loop-a"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-1",
+        "referencedSegmentIds": [
+          "chain-2"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-2",
+        "referencedSegmentIds": [
+          "chain-3"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-3",
+        "referencedSegmentIds": [
+          "chain-4"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-4",
+        "referencedSegmentIds": [
+          "chain-5"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-5",
+        "referencedSegmentIds": [
+          "chain-6"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-6",
+        "referencedSegmentIds": [
+          "chain-7"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-7",
+        "referencedSegmentIds": [
+          "chain-8"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-8",
+        "referencedSegmentIds": [
+          "chain-9"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-9",
+        "referencedSegmentIds": [
+          "chain-10"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-10",
+        "referencedSegmentIds": [
+          "chain-11"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-11",
+        "referencedSegmentIds": [
+          "chain-12"
+        ],
+        "rules": []
+      },
+      {
+        "id": "chain-12",
+        "referencedSegmentIds": [],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "plan",
+                "operator": "equals",
+                "value": "pro"
+              }
+            ],
+            "id": "c",
+            "match": "all",
+            "name": "c"
+          }
+        ]
+      }
+    ],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "equals: same string",
+      "call": "flag",
+      "key": "op-equals",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "equals: comparisons are case-sensitive",
+      "call": "flag",
+      "key": "op-equals",
+      "context": {
+        "plan": "Pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "equals: a missing attribute is false",
+      "call": "flag",
+      "key": "op-equals",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_equals: a different string",
+      "call": "flag",
+      "key": "op-not-equals",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_equals: the same string",
+      "call": "flag",
+      "key": "op-not-equals",
+      "context": {
+        "plan": "free"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_equals: a missing attribute is false, not true",
+      "call": "flag",
+      "key": "op-not-equals",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "contains: substring",
+      "call": "flag",
+      "key": "op-contains",
+      "context": {
+        "email": "alex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "contains: not a substring",
+      "call": "flag",
+      "key": "op-contains",
+      "context": {
+        "email": "alex@other.test"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "contains: a missing attribute is false",
+      "call": "flag",
+      "key": "op-contains",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "in: elements are trimmed",
+      "call": "flag",
+      "key": "op-in",
+      "context": {
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "in: last element",
+      "call": "flag",
+      "key": "op-in",
+      "context": {
+        "region": "uk"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "in: empty elements are dropped",
+      "call": "flag",
+      "key": "op-in",
+      "context": {
+        "region": ""
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "in: whole elements only",
+      "call": "flag",
+      "key": "op-in",
+      "context": {
+        "region": "e"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "in: the context value is not trimmed",
+      "call": "flag",
+      "key": "op-in",
+      "context": {
+        "region": " eu"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "in: a missing attribute is false",
+      "call": "flag",
+      "key": "op-in",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "match all: every condition true",
+      "call": "flag",
+      "key": "match-all",
+      "context": {
+        "plan": "pro",
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "match all: one condition false",
+      "call": "flag",
+      "key": "match-all",
+      "context": {
+        "plan": "pro",
+        "region": "us"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "match any: one condition true",
+      "call": "flag",
+      "key": "match-any",
+      "context": {
+        "plan": "free",
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "match any: no condition true",
+      "call": "flag",
+      "key": "match-any",
+      "context": {
+        "plan": "free",
+        "region": "us"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "a rule with no conditions never matches",
+      "call": "flag",
+      "key": "no-conditions",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "rules are tried in order: first rule",
+      "call": "flag",
+      "key": "first-match-wins",
+      "context": {
+        "plan": "pro",
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "rule_a"
+      }
+    },
+    {
+      "name": "rules are tried in order: second rule",
+      "call": "flag",
+      "key": "first-match-wins",
+      "context": {
+        "plan": "free",
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "rule_b"
+      }
+    },
+    {
+      "name": "context: nested keys are joined with a dot",
+      "call": "flag",
+      "key": "nested",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "context: a literal top-level key wins over a nested path",
+      "call": "flag",
+      "key": "nested",
+      "context": {
+        "user.plan": "free",
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "context: a literal top-level key is found without nesting",
+      "call": "flag",
+      "key": "nested",
+      "context": {
+        "user.plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "context: three levels",
+      "call": "flag",
+      "key": "deep",
+      "context": {
+        "user": {
+          "account": {
+            "tier": "gold"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "context: an object leaf makes the condition false",
+      "call": "flag",
+      "key": "nested",
+      "context": {
+        "user": {
+          "plan": {
+            "name": "pro"
+          }
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "context: an array leaf makes the condition false",
+      "call": "flag",
+      "key": "op-equals",
+      "context": {
+        "plan": [
+          "pro"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "context: null is a missing attribute",
+      "call": "flag",
+      "key": "op-equals",
+      "context": {
+        "plan": null
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "value to string: an integer",
+      "call": "flag",
+      "key": "number",
+      "context": {
+        "seats": 5
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: an integer written with a fraction",
+      "call": "flag",
+      "key": "number",
+      "context": {
+        "seats": 5.0
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: a decimal",
+      "call": "flag",
+      "key": "decimal",
+      "context": {
+        "ratio": 1.5
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: a negative decimal",
+      "call": "flag",
+      "key": "negative",
+      "context": {
+        "delta": -0.25
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: a small number has no exponent",
+      "call": "flag",
+      "key": "small",
+      "context": {
+        "rate": 1e-07
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: 1e21 and above use exponent form",
+      "call": "flag",
+      "key": "large",
+      "context": {
+        "big": 1e+21
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: below 1e21 is plain decimal",
+      "call": "flag",
+      "key": "large-plain",
+      "context": {
+        "big": 1e+20
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: a boolean",
+      "call": "flag",
+      "key": "boolean",
+      "context": {
+        "beta": true
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "value to string: a string that looks like a boolean",
+      "call": "flag",
+      "key": "boolean",
+      "context": {
+        "beta": "true"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "segment: a matching segment reports its id",
+      "call": "flag",
+      "key": "segment",
+      "context": {
+        "user": {
+          "beta_tester": true
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "beta-testers"
+      }
+    },
+    {
+      "name": "segment: no rule matches",
+      "call": "flag",
+      "key": "segment",
+      "context": {
+        "user": {
+          "beta_tester": false
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: local rules are ORed",
+      "call": "flag",
+      "key": "segment-or",
+      "context": {
+        "plan": "enterprise"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "paid"
+      }
+    },
+    {
+      "name": "segment: references are ANDed",
+      "call": "flag",
+      "key": "segment-refs",
+      "context": {
+        "plan": "pro",
+        "user": {
+          "beta_tester": true
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "paid-beta"
+      }
+    },
+    {
+      "name": "segment: one failing reference fails the segment",
+      "call": "flag",
+      "key": "segment-refs",
+      "context": {
+        "plan": "pro",
+        "user": {
+          "beta_tester": false
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: local rules and nested references together",
+      "call": "flag",
+      "key": "segment-nested",
+      "context": {
+        "plan": "pro",
+        "region": "uk",
+        "user": {
+          "beta_tester": true
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "paid-beta-eu"
+      }
+    },
+    {
+      "name": "segment: a nested reference that fails",
+      "call": "flag",
+      "key": "segment-nested",
+      "context": {
+        "plan": "free",
+        "region": "uk",
+        "user": {
+          "beta_tester": true
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: a reference to a segment that is not in the document never matches",
+      "call": "flag",
+      "key": "segment-missing-ref",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: a targeted segment that is not in the document never matches",
+      "call": "flag",
+      "key": "segment-absent",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: no rules and no references never matches",
+      "call": "flag",
+      "key": "segment-empty",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: a reference cycle never matches",
+      "call": "flag",
+      "key": "segment-loop",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment: ten levels of references are followed",
+      "call": "flag",
+      "key": "segment-depth-10",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "chain-3"
+      }
+    },
+    {
+      "name": "segment: an eleventh level is not",
+      "call": "flag",
+      "key": "segment-depth-11",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    }
+  ]
+}
