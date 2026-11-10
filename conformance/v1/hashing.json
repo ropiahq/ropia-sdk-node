@@ -1,0 +1,117 @@
+{
+  "description": "The consistent hash: first 8 bytes of SHA-256(namespace:flagKey:salt:unit) as a big-endian integer, modulo 10000. The first two cases are the vectors pinned in the specification.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "rollout:new-checkout-flow::user-123",
+      "call": "point",
+      "key": "new-checkout-flow",
+      "namespace": "rollout",
+      "salt": "",
+      "unit": "user-123",
+      "expect": {
+        "point": 2079
+      }
+    },
+    {
+      "name": "experiment:new-checkout-flow::user-123",
+      "call": "point",
+      "key": "new-checkout-flow",
+      "namespace": "experiment",
+      "salt": "",
+      "unit": "user-123",
+      "expect": {
+        "point": 1073
+      }
+    },
+    {
+      "name": "rollout:checkout::user-1",
+      "call": "point",
+      "key": "checkout",
+      "namespace": "rollout",
+      "salt": "",
+      "unit": "user-1",
+      "expect": {
+        "point": 8325
+      }
+    },
+    {
+      "name": "rollout:checkout:s2:user-1",
+      "call": "point",
+      "key": "checkout",
+      "namespace": "rollout",
+      "salt": "s2",
+      "unit": "user-1",
+      "expect": {
+        "point": 6330
+      }
+    },
+    {
+      "name": "experiment:checkout::sess-9",
+      "call": "point",
+      "key": "checkout",
+      "namespace": "experiment",
+      "salt": "",
+      "unit": "sess-9",
+      "expect": {
+        "point": 3125
+      }
+    },
+    {
+      "name": "rollout:checkout::",
+      "call": "point",
+      "key": "checkout",
+      "namespace": "rollout",
+      "salt": "",
+      "unit": "",
+      "expect": {
+        "point": 7692
+      }
+    },
+    {
+      "name": "rollout:pricing:2026-q4:Ünïcödé-üser",
+      "call": "point",
+      "key": "pricing",
+      "namespace": "rollout",
+      "salt": "2026-q4",
+      "unit": "Ünïcödé-üser",
+      "expect": {
+        "point": 7975
+      }
+    },
+    {
+      "name": "experiment:a:b:c:d:e:f",
+      "call": "point",
+      "key": "a:b",
+      "namespace": "experiment",
+      "salt": "c:d",
+      "unit": "e:f",
+      "expect": {
+        "point": 9196
+      }
+    }
+  ]
+}
