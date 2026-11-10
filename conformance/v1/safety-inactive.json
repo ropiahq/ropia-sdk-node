@@ -1,0 +1,74 @@
+{
+  "description": "Kill switches, and maintenance mode while inactive. value is whether the guarded path may run (kill switch) or whether requests are refused (maintenance).",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [
+      {
+        "killSwitchKey": "ks_payments",
+        "state": "ready"
+      },
+      {
+        "killSwitchKey": "ks_transaction_submission",
+        "state": "triggered"
+      }
+    ],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "a ready kill switch lets the path run",
+      "call": "killSwitch",
+      "key": "ks_payments",
+      "expect": {
+        "value": true,
+        "reason": "KILL_SWITCH"
+      }
+    },
+    {
+      "name": "a triggered kill switch blocks the path",
+      "call": "killSwitch",
+      "key": "ks_transaction_submission",
+      "expect": {
+        "value": false,
+        "reason": "KILL_SWITCH"
+      }
+    },
+    {
+      "name": "a kill switch that is not in the document lets the path run",
+      "call": "killSwitch",
+      "key": "ks_ghost",
+      "expect": {
+        "value": true,
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "inactive maintenance mode does not refuse requests",
+      "call": "maintenance",
+      "now": "2026-11-04T10:00:00.000Z",
+      "expect": {
+        "value": false,
+        "reason": "MAINTENANCE"
+      }
+    }
+  ]
+}
