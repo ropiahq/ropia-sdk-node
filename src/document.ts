@@ -1,0 +1,164 @@
+import { createHash } from 'node:crypto';
+
+export const SCHEMA_VERSION = 1;
+
+export interface BoolOverride {
+  targetId: string;
+  value: boolean;
+}
+
+export interface ValueOverride {
+  targetId: string;
+  value: unknown;
+}
+
+export interface Condition {
+  attribute: string;
+  operator: string;
+  value: string;
+}
+
+export interface Rule {
+  conditions: Condition[];
+  id: string;
+  match: string;
+  name: string;
+}
+
+export interface Targeting {
+  mode: string;
+  noMatch: string;
+  rules: Rule[];
+  segmentId: string | null;
+}
+
+export interface Experiment {
+  exposureUnit: string;
+  variants: { id: string; trafficPercent: number }[];
+}
+
+export interface Flag {
+  clientSideEvaluation: boolean;
+  defaultFallback: string;
+  enabled: boolean;
+  evaluationLogging: boolean;
+  experiment: Experiment | null;
+  flagKey: string;
+  overrides: BoolOverride[];
+  prerequisiteFlagKeys: string[];
+  rollout: { percentage: number } | null;
+  salt: string;
+  targeting: Targeting | null;
+}
+
+export interface Config {
+  configKey: string;
+  overrides: ValueOverride[];
+  type: string;
+  value: unknown;
+}
+
+export interface Entitlement {
+  active: boolean;
+  entitlementKey: string;
+  overrides: BoolOverride[];
+  planAccess: Record<string, boolean>;
+}
+
+export interface Segment {
+  id: string;
+  referencedSegmentIds: string[];
+  rules: Rule[];
+}
+
+export interface MaintenanceMode {
+  autoDisableAt: string | null;
+  config: {
+    httpResponse: string;
+    maintenanceMessage: string;
+    retryAfterSeconds: number;
+  };
+  status: string;
+}
+
+export interface RulesetDocument {
+  checksum: string;
+  configs: Config[];
+  entitlements: Entitlement[];
+  environment: string;
+  environmentKey: string;
+  flags: Flag[];
+  killSwitches: { killSwitchKey: string; state: string }[];
+  maintenanceMode: MaintenanceMode;
+  publishedAt: string;
+  schemaVersion: number;
+  segments: Segment[];
+  targets: { plan: string; targetId: string }[];
+  version: number;
+  workspaceId: string;
+}
+
+export class RulesetError extends Error {
+  override name = 'RulesetError';
+}
+
+const CHECKSUM_HEAD = '{"checksum":"';
+const CHECKSUM_LENGTH = 'sha256:'.length + 64;
+const VERSION_KEY = ',"version":';
+const PUBLISHED_KEY = ',"publishedAt":"';
+
+// The checksum covers the canonical document without its three header fields.
+// The server sends canonical JSON with keys in ascending order, so the headers
+// sit at known places: checksum first, version second to last before
+// workspaceId, publishedAt before schemaVersion. Nothing after publishedAt can
+// hold arbitrary JSON, so searching from the end cannot land inside a config value.
+function contentOf(text: string): string | undefined {
+  if (!text.startsWith(CHECKSUM_HEAD) || text.charCodeAt(CHECKSUM_HEAD.length + CHECKSUM_LENGTH) !== 0x22) return undefined;
+  const afterChecksum = CHECKSUM_HEAD.length + CHECKSUM_LENGTH + 2;
+  const version = text.lastIndexOf(VERSION_KEY);
+  if (version < 0) return undefined;
+  const versionEnd = text.indexOf(',', version + VERSION_KEY.length);
+  const published = text.lastIndexOf(PUBLISHED_KEY, version);
+  if (versionEnd < 0 || published < afterChecksum) return undefined;
+  const publishedEnd = text.indexOf('"', published + PUBLISHED_KEY.length);
+  if (publishedEnd < 0 || publishedEnd >= version) return undefined;
+  return '{' + text.slice(afterChecksum, published) + text.slice(publishedEnd + 1, version) + text.slice(versionEnd);
+}
+
+function freeze(value: unknown): void {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const inner of Object.values(value)) freeze(inner);
+}
+
+/**
+ * Parses a ruleset document as the server sent it and verifies its checksum.
+ * Config values are frozen: they are handed to callers by reference.
+ */
+export function parseDocument(text: string): RulesetDocument {
+  let doc: RulesetDocument;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw new RulesetError('The ruleset is not valid JSON.');
+  }
+  if (typeof doc !== 'object' || doc === null || doc.schemaVersion !== SCHEMA_VERSION) {
+    throw new RulesetError(`This SDK reads ruleset schema ${SCHEMA_VERSION}; the server sent ${String(doc?.schemaVersion)}.`);
+  }
+  if (!Number.isSafeInteger(doc.version) || doc.version < 1 || typeof doc.checksum !== 'string' ||
+      !Array.isArray(doc.flags) || !Array.isArray(doc.configs) || !Array.isArray(doc.entitlements) ||
+      !Array.isArray(doc.killSwitches) || !Array.isArray(doc.segments) || !Array.isArray(doc.targets) ||
+      typeof doc.maintenanceMode !== 'object' || doc.maintenanceMode === null) {
+    throw new RulesetError('The ruleset is incomplete.');
+  }
+  const content = contentOf(text);
+  if (content === undefined ||
+      'sha256:' + createHash('sha256').update(content).digest('hex') !== doc.checksum) {
+    throw new RulesetError(`The checksum of ruleset version ${doc.version} does not match its content.`);
+  }
+  for (const config of doc.configs) {
+    freeze(config.value);
+    for (const override of config.overrides) freeze(override.value);
+  }
+  return doc;
+}
