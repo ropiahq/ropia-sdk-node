@@ -1,0 +1,47 @@
+{
+  "description": "Maintenance mode that is active with no timer.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "Back shortly.",
+        "retryAfterSeconds": 300
+      },
+      "status": "active"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "active with no timer refuses requests",
+      "call": "maintenance",
+      "now": "2026-11-04T10:00:00.000Z",
+      "expect": {
+        "value": true,
+        "reason": "MAINTENANCE"
+      }
+    },
+    {
+      "name": "active with no timer refuses requests indefinitely",
+      "call": "maintenance",
+      "now": "2030-01-01T00:00:00.000Z",
+      "expect": {
+        "value": true,
+        "reason": "MAINTENANCE"
+      }
+    }
+  ]
+}
