@@ -1,0 +1,838 @@
+{
+  "description": "Percentage rollouts and experiments. Expected values follow from the hash points named in each case.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-25",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 25
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-10",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 10
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-20",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 20
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-0",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 0
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-100",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 100
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-salted",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 25
+        },
+        "salt": "s2",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-targeted",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 100
+        },
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "in",
+                  "value": "pro, enterprise"
+                }
+              ],
+              "id": "rule_paid",
+              "match": "all",
+              "name": "Paid plans"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "roll-segment",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 100
+        },
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "paid"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "session_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp-session",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "tenant_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp-tenant",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 100
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 0
+            }
+          ]
+        },
+        "flagKey": "exp-all-control",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 0
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 100
+            }
+          ]
+        },
+        "flagKey": "exp-no-control",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp-and-rollout",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 0
+        },
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp-targeted",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "in",
+                  "value": "pro, enterprise"
+                }
+              ],
+              "id": "rule_paid",
+              "match": "all",
+              "name": "Paid plans"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "on",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "device_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 50
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 50
+            }
+          ]
+        },
+        "flagKey": "exp-unknown-unit",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "new-checkout-flow",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 21
+        },
+        "salt": "",
+        "targeting": null
+      }
+    ],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [
+      {
+        "id": "paid",
+        "referencedSegmentIds": [],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "user.plan",
+                "operator": "in",
+                "value": "pro, enterprise"
+              }
+            ],
+            "id": "s",
+            "match": "all",
+            "name": "s"
+          }
+        ]
+      }
+    ],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "rollout 25%: user-1 hashes to point 3808",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 25%: user-2 hashes to point 8226",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-2"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 25%: user-3 hashes to point 7801",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-3"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 25%: user-4 hashes to point 2314",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-4"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 25%: user-5 hashes to point 2836",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-5"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 25%: user-6 hashes to point 7162",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": "user-6"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout: a numeric user id is hashed as its decimal string",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": 42
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout: a missing user id between 1% and 99%",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ASSIGNMENT_ID_MISSING"
+      }
+    },
+    {
+      "name": "rollout: an empty user id counts as missing",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": ""
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ASSIGNMENT_ID_MISSING"
+      }
+    },
+    {
+      "name": "rollout: a null user id counts as missing",
+      "call": "flag",
+      "key": "roll-25",
+      "context": {
+        "userId": null
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ASSIGNMENT_ID_MISSING"
+      }
+    },
+    {
+      "name": "rollout 0% is always off, with no user id needed",
+      "call": "flag",
+      "key": "roll-0",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout 100% is always on, with no user id needed",
+      "call": "flag",
+      "key": "roll-100",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout: the salt is part of the hash input",
+      "call": "flag",
+      "key": "roll-salted",
+      "context": {
+        "userId": "user-4"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "rollout: a targeting match carries its rule id",
+      "call": "flag",
+      "key": "roll-targeted",
+      "context": {
+        "user": {
+          "plan": "pro"
+        },
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ROLLOUT",
+        "ruleId": "rule_paid"
+      }
+    },
+    {
+      "name": "rollout: a segment match carries the segment id",
+      "call": "flag",
+      "key": "roll-segment",
+      "context": {
+        "user": {
+          "plan": "pro"
+        },
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ROLLOUT",
+        "ruleId": "paid"
+      }
+    },
+    {
+      "name": "rollout: the ticket's pinned vector, point 2079, is included at 21%",
+      "call": "flag",
+      "key": "new-checkout-flow",
+      "context": {
+        "userId": "user-123"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ROLLOUT"
+      }
+    },
+    {
+      "name": "experiment 50/50: user-1 hashes to point 7612",
+      "call": "flag",
+      "key": "exp",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "EXPERIMENT",
+        "variantId": "variant-b"
+      }
+    },
+    {
+      "name": "experiment 50/50: user-2 hashes to point 7392",
+      "call": "flag",
+      "key": "exp",
+      "context": {
+        "userId": "user-2"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "EXPERIMENT",
+        "variantId": "variant-b"
+      }
+    },
+    {
+      "name": "experiment 50/50: user-3 hashes to point 459",
+      "call": "flag",
+      "key": "exp",
+      "context": {
+        "userId": "user-3"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment 50/50: user-4 hashes to point 9527",
+      "call": "flag",
+      "key": "exp",
+      "context": {
+        "userId": "user-4"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "EXPERIMENT",
+        "variantId": "variant-b"
+      }
+    },
+    {
+      "name": "experiment: a missing user id",
+      "call": "flag",
+      "key": "exp",
+      "context": {
+        "sessionId": "sess-9"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ASSIGNMENT_ID_MISSING"
+      }
+    },
+    {
+      "name": "experiment: the session unit reads sessionId",
+      "call": "flag",
+      "key": "exp-session",
+      "context": {
+        "sessionId": "sess-9",
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "EXPERIMENT",
+        "variantId": "variant-b"
+      }
+    },
+    {
+      "name": "experiment: the tenant unit reads targetId as given, not lowercased",
+      "call": "flag",
+      "key": "exp-tenant",
+      "context": {
+        "targetId": "Acme-Corp"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment: the tenant unit, lowercase",
+      "call": "flag",
+      "key": "exp-tenant",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment: control at 100% takes everyone",
+      "call": "flag",
+      "key": "exp-all-control",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment: control at 0% takes no one",
+      "call": "flag",
+      "key": "exp-no-control",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "EXPERIMENT",
+        "variantId": "variant-b"
+      }
+    },
+    {
+      "name": "experiment is decided before rollout",
+      "call": "flag",
+      "key": "exp-and-rollout",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment: a targeting match carries its rule id",
+      "call": "flag",
+      "key": "exp-targeted",
+      "context": {
+        "user": {
+          "plan": "pro"
+        },
+        "userId": "user-3"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "EXPERIMENT",
+        "ruleId": "rule_paid",
+        "variantId": "control"
+      }
+    },
+    {
+      "name": "experiment: a missing unit after a targeting match keeps the rule id",
+      "call": "flag",
+      "key": "exp-targeted",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ASSIGNMENT_ID_MISSING",
+        "ruleId": "rule_paid"
+      }
+    },
+    {
+      "name": "experiment: an unknown exposure unit is an error",
+      "call": "flag",
+      "key": "exp-unknown-unit",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ERROR"
+      }
+    }
+  ]
+}
