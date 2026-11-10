@@ -1,0 +1,902 @@
+{
+  "description": "Flag precedence: steps 1 to 5, 10 and the error path.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "plain",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": false,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "off",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": false,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "overridden",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": true
+          },
+          {
+            "targetId": "beta-inc",
+            "value": false
+          }
+        ],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "overridden-on",
+        "overrides": [
+          {
+            "targetId": "beta-inc",
+            "value": false
+          }
+        ],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": {
+          "exposureUnit": "user_id",
+          "variants": [
+            {
+              "id": "control",
+              "trafficPercent": 100
+            },
+            {
+              "id": "variant-b",
+              "trafficPercent": 0
+            }
+          ]
+        },
+        "flagKey": "override-beats-all",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": true
+          }
+        ],
+        "prerequisiteFlagKeys": [],
+        "rollout": {
+          "percentage": 0
+        },
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "equals",
+                  "value": "nobody"
+                }
+              ],
+              "id": "rule_never",
+              "match": "all",
+              "name": "rule_never"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "child",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "plain"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "grandchild",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "child",
+          "plain"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "child-of-off",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "plain",
+          "off"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "child-of-missing",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "ghost"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "child-of-off-overridden",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": true
+          }
+        ],
+        "prerequisiteFlagKeys": [
+          "off"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "cycle-a",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "cycle-b"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "cycle-b",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "cycle-a"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "self",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "self"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "nomatch-on",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "on",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "equals",
+                  "value": "nobody"
+                }
+              ],
+              "id": "rule_never",
+              "match": "all",
+              "name": "rule_never"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "nomatch-off",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "equals",
+                  "value": "nobody"
+                }
+              ],
+              "id": "rule_never",
+              "match": "all",
+              "name": "rule_never"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "nomatch-environment",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "environment",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "equals",
+                  "value": "nobody"
+                }
+              ],
+              "id": "rule_never",
+              "match": "all",
+              "name": "rule_never"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": false,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "off-with-targeting",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "on",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "in",
+                  "value": "pro, enterprise"
+                }
+              ],
+              "id": "rule_paid",
+              "match": "all",
+              "name": "Paid plans"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "targeted",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "user.plan",
+                  "operator": "in",
+                  "value": "pro, enterprise"
+                }
+              ],
+              "id": "rule_paid",
+              "match": "all",
+              "name": "Paid plans"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "on",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "broken-fallback-on",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "a",
+                  "operator": "matches",
+                  "value": "b"
+                }
+              ],
+              "id": "rule_x",
+              "match": "all",
+              "name": "rule_x"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "broken-fallback-off",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "a",
+                  "operator": "matches",
+                  "value": "b"
+                }
+              ],
+              "id": "rule_x",
+              "match": "all",
+              "name": "rule_x"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "on",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "broken-match",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "a",
+                  "operator": "equals",
+                  "value": "b"
+                }
+              ],
+              "id": "rule_x",
+              "match": "most",
+              "name": "rule_x"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "broken-mode",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "everyone",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "child-of-broken",
+        "overrides": [],
+        "prerequisiteFlagKeys": [
+          "broken-fallback-on"
+        ],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      }
+    ],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "step 1: a flag that is not in the document returns the caller default (true)",
+      "call": "flag",
+      "key": "nope",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": true,
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "step 1: a flag that is not in the document returns the caller default (false)",
+      "call": "flag",
+      "key": "nope",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "step 10: an enabled flag with nothing else is eligible",
+      "call": "flag",
+      "key": "plain",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "step 10: the caller default is ignored for a flag that exists",
+      "call": "flag",
+      "key": "off",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ENVIRONMENT_OFF"
+      }
+    },
+    {
+      "name": "step 4: a disabled flag is off",
+      "call": "flag",
+      "key": "off",
+      "context": {
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "ENVIRONMENT_OFF"
+      }
+    },
+    {
+      "name": "step 3: a targeted override beats a disabled environment",
+      "call": "flag",
+      "key": "overridden",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "step 3: the target id is trimmed and ASCII-lowercased",
+      "call": "flag",
+      "key": "overridden",
+      "context": {
+        "targetId": "  ACME-Corp "
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "step 3: an override can turn a flag off",
+      "call": "flag",
+      "key": "overridden-on",
+      "context": {
+        "targetId": "beta-inc"
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "step 3: a target with no override falls through",
+      "call": "flag",
+      "key": "overridden",
+      "context": {
+        "targetId": "gamma-llc"
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ENVIRONMENT_OFF"
+      }
+    },
+    {
+      "name": "step 3: no target id falls through",
+      "call": "flag",
+      "key": "overridden-on",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "step 3: an override beats targeting, rollout and experiment",
+      "call": "flag",
+      "key": "override-beats-all",
+      "context": {
+        "targetId": "acme-corp",
+        "userId": "user-1"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "step 2: a satisfied prerequisite lets evaluation continue",
+      "call": "flag",
+      "key": "child",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "step 2: prerequisites are evaluated with full precedence, recursively",
+      "call": "flag",
+      "key": "grandchild",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "step 2: a prerequisite that evaluates false fails the flag",
+      "call": "flag",
+      "key": "child-of-off",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "PREREQUISITE_FAILED"
+      }
+    },
+    {
+      "name": "step 2: a missing prerequisite fails the flag",
+      "call": "flag",
+      "key": "child-of-missing",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "PREREQUISITE_FAILED"
+      }
+    },
+    {
+      "name": "step 2: a failed prerequisite beats a targeted override",
+      "call": "flag",
+      "key": "child-of-off-overridden",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "PREREQUISITE_FAILED"
+      }
+    },
+    {
+      "name": "step 2: a prerequisite cycle fails the flag",
+      "call": "flag",
+      "key": "cycle-a",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "PREREQUISITE_FAILED"
+      }
+    },
+    {
+      "name": "step 2: a flag that requires itself fails",
+      "call": "flag",
+      "key": "self",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "PREREQUISITE_FAILED"
+      }
+    },
+    {
+      "name": "step 2: a prerequisite that errors counts by its fallback value",
+      "call": "flag",
+      "key": "child-of-broken",
+      "context": {
+        "a": "b"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "name": "step 5: no match with noMatch on",
+      "call": "flag",
+      "key": "nomatch-on",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "step 5: no match with noMatch off",
+      "call": "flag",
+      "key": "nomatch-off",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "step 5: no match with noMatch environment follows the enabled state",
+      "call": "flag",
+      "key": "nomatch-environment",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "step 4 before step 5: a disabled flag ignores noMatch on",
+      "call": "flag",
+      "key": "off-with-targeting",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ENVIRONMENT_OFF"
+      }
+    },
+    {
+      "name": "step 10: a targeting match reports the rule id",
+      "call": "flag",
+      "key": "targeted",
+      "context": {
+        "user": {
+          "plan": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "rule_paid"
+      }
+    },
+    {
+      "name": "error: an unknown operator falls back on",
+      "call": "flag",
+      "key": "broken-fallback-on",
+      "context": {
+        "a": "b"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ERROR"
+      }
+    },
+    {
+      "name": "error: an unknown operator falls back off",
+      "call": "flag",
+      "key": "broken-fallback-off",
+      "context": {
+        "a": "b"
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ERROR"
+      }
+    },
+    {
+      "name": "error: an unknown match mode",
+      "call": "flag",
+      "key": "broken-match",
+      "context": {
+        "a": "b"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ERROR"
+      }
+    },
+    {
+      "name": "error: an unknown targeting mode",
+      "call": "flag",
+      "key": "broken-mode",
+      "context": {},
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ERROR"
+      }
+    }
+  ]
+}
