@@ -1,0 +1,232 @@
+{
+  "description": "Config precedence: not found, targeted override, environment value.",
+  "document": {
+    "configs": [
+      {
+        "configKey": "active-payment-provider",
+        "type": "String",
+        "value": "stripe",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": "adyen"
+          }
+        ]
+      },
+      {
+        "configKey": "limits",
+        "type": "JSON",
+        "value": {
+          "daily": 100,
+          "tiers": [
+            "a",
+            "b"
+          ]
+        },
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": {
+              "daily": 5000,
+              "tiers": []
+            }
+          }
+        ]
+      },
+      {
+        "configKey": "max-seats",
+        "type": "Number",
+        "value": 25,
+        "overrides": []
+      },
+      {
+        "configKey": "beta-banner",
+        "type": "Boolean",
+        "value": false,
+        "overrides": [
+          {
+            "targetId": "beta-inc",
+            "value": true
+          }
+        ]
+      }
+    ],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "a config that is not in the document returns the caller default",
+      "call": "config",
+      "key": "ghost",
+      "context": {},
+      "default": "fallback",
+      "expect": {
+        "value": "fallback",
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "a missing config returns a structured default unchanged",
+      "call": "config",
+      "key": "ghost",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": {
+        "a": [
+          1,
+          2
+        ]
+      },
+      "expect": {
+        "value": {
+          "a": [
+            1,
+            2
+          ]
+        },
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "the environment value",
+      "call": "config",
+      "key": "active-payment-provider",
+      "context": {},
+      "default": "fallback",
+      "expect": {
+        "value": "stripe",
+        "reason": "ENVIRONMENT_DEFAULT"
+      }
+    },
+    {
+      "name": "a targeted override",
+      "call": "config",
+      "key": "active-payment-provider",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": "adyen",
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "the target id is trimmed and ASCII-lowercased",
+      "call": "config",
+      "key": "active-payment-provider",
+      "context": {
+        "targetId": " Acme-CORP"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": "adyen",
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "a target with no override gets the environment value",
+      "call": "config",
+      "key": "active-payment-provider",
+      "context": {
+        "targetId": "gamma-llc"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": "stripe",
+        "reason": "ENVIRONMENT_DEFAULT"
+      }
+    },
+    {
+      "name": "a JSON value",
+      "call": "config",
+      "key": "limits",
+      "context": {},
+      "default": "fallback",
+      "expect": {
+        "value": {
+          "daily": 100,
+          "tiers": [
+            "a",
+            "b"
+          ]
+        },
+        "reason": "ENVIRONMENT_DEFAULT"
+      }
+    },
+    {
+      "name": "a JSON override replaces the whole value",
+      "call": "config",
+      "key": "limits",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": {
+          "daily": 5000,
+          "tiers": []
+        },
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "a number value",
+      "call": "config",
+      "key": "max-seats",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": 25,
+        "reason": "ENVIRONMENT_DEFAULT"
+      }
+    },
+    {
+      "name": "a boolean value",
+      "call": "config",
+      "key": "beta-banner",
+      "context": {},
+      "default": "fallback",
+      "expect": {
+        "value": false,
+        "reason": "ENVIRONMENT_DEFAULT"
+      }
+    },
+    {
+      "name": "a boolean override",
+      "call": "config",
+      "key": "beta-banner",
+      "context": {
+        "targetId": "beta-inc"
+      },
+      "default": "fallback",
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    }
+  ]
+}
