@@ -1,0 +1,56 @@
+{
+  "description": "Maintenance mode that is active with an auto-disable time. An SDK holding this document stops refusing once its own clock passes that time.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": "2026-11-04T10:30:00.000Z",
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "Back shortly.",
+        "retryAfterSeconds": 300
+      },
+      "status": "active"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "before autoDisableAt requests are refused",
+      "call": "maintenance",
+      "now": "2026-11-04T10:29:59.999Z",
+      "expect": {
+        "value": true,
+        "reason": "MAINTENANCE"
+      }
+    },
+    {
+      "name": "at autoDisableAt requests are no longer refused",
+      "call": "maintenance",
+      "now": "2026-11-04T10:30:00.000Z",
+      "expect": {
+        "value": false,
+        "reason": "MAINTENANCE"
+      }
+    },
+    {
+      "name": "after autoDisableAt a stale document does not keep refusing",
+      "call": "maintenance",
+      "now": "2026-11-05T00:00:00.000Z",
+      "expect": {
+        "value": false,
+        "reason": "MAINTENANCE"
+      }
+    }
+  ]
+}
