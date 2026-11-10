@@ -1,0 +1,31 @@
+{
+  "name": "@ropia/node",
+  "version": "0.1.0",
+  "description": "Ropia server SDK for Node.js: flags, configs, entitlements, kill switches and maintenance mode, evaluated locally.",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "conformance:sync": "node scripts/sync-conformance.mjs",
+    "e2e": "node e2e/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}
