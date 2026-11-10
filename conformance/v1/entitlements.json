@@ -1,0 +1,273 @@
+{
+  "description": "Entitlement precedence: not found, targeted override, inactive, plan access.",
+  "document": {
+    "configs": [],
+    "entitlements": [
+      {
+        "active": true,
+        "entitlementKey": "advanced_reporting",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": true
+          },
+          {
+            "targetId": "beta-inc",
+            "value": false
+          }
+        ],
+        "planAccess": {
+          "Enterprise": true,
+          "Free": false,
+          "Pro": true
+        }
+      },
+      {
+        "active": false,
+        "entitlementKey": "sso",
+        "overrides": [
+          {
+            "targetId": "acme-corp",
+            "value": true
+          }
+        ],
+        "planAccess": {
+          "Enterprise": true
+        }
+      },
+      {
+        "active": true,
+        "entitlementKey": "audit_export",
+        "overrides": [],
+        "planAccess": {
+          "Enterprise": true
+        }
+      }
+    ],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [
+      {
+        "plan": "Enterprise",
+        "targetId": "delta-co"
+      },
+      {
+        "plan": "Free",
+        "targetId": "epsilon-ltd"
+      }
+    ],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "an entitlement that is not in the document is denied",
+      "call": "entitlement",
+      "key": "ghost",
+      "context": {
+        "plan": "Enterprise"
+      },
+      "expect": {
+        "value": false,
+        "reason": "NOT_FOUND"
+      }
+    },
+    {
+      "name": "a targeted override grants",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "targetId": "acme-corp",
+        "plan": "Free"
+      },
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "a targeted override denies",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "targetId": "Beta-Inc",
+        "plan": "Enterprise"
+      },
+      "expect": {
+        "value": false,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "a targeted override grants an inactive entitlement",
+      "call": "entitlement",
+      "key": "sso",
+      "context": {
+        "targetId": "acme-corp"
+      },
+      "expect": {
+        "value": true,
+        "reason": "TARGET_OVERRIDE"
+      }
+    },
+    {
+      "name": "an inactive entitlement is denied whatever the plan",
+      "call": "entitlement",
+      "key": "sso",
+      "context": {
+        "plan": "Enterprise"
+      },
+      "expect": {
+        "value": false,
+        "reason": "INACTIVE"
+      }
+    },
+    {
+      "name": "the context plan grants",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "plan": "Pro"
+      },
+      "expect": {
+        "value": true,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the context plan is matched case-insensitively",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "plan": "enterprise"
+      },
+      "expect": {
+        "value": true,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the context plan denies",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "plan": "FREE"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "a plan absent from planAccess is denied",
+      "call": "entitlement",
+      "key": "audit_export",
+      "context": {
+        "plan": "Pro"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the registered target's plan is used when the context has none",
+      "call": "entitlement",
+      "key": "audit_export",
+      "context": {
+        "targetId": "Delta-Co"
+      },
+      "expect": {
+        "value": true,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the registered target's plan can deny",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "targetId": "epsilon-ltd"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the context plan wins over the registered target's plan",
+      "call": "entitlement",
+      "key": "audit_export",
+      "context": {
+        "targetId": "delta-co",
+        "plan": "Free"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "a plan that is not Free, Pro or Enterprise is unknown",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "plan": "Team"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_UNKNOWN"
+      }
+    },
+    {
+      "name": "an unknown context plan does not fall back to the registered target",
+      "call": "entitlement",
+      "key": "audit_export",
+      "context": {
+        "targetId": "delta-co",
+        "plan": "Team"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_UNKNOWN"
+      }
+    },
+    {
+      "name": "no plan and no registered target is unknown",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {
+        "targetId": "gamma-llc"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_UNKNOWN"
+      }
+    },
+    {
+      "name": "no context at all is unknown",
+      "call": "entitlement",
+      "key": "advanced_reporting",
+      "context": {},
+      "expect": {
+        "value": false,
+        "reason": "PLAN_UNKNOWN"
+      }
+    }
+  ]
+}
