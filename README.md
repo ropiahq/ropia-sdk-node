@@ -121,6 +121,22 @@ ropia.on('error', error => log.warn({ code: error.code }, error.message));
 `error` is only a report. The SDK is already handling it, and an unhandled
 `error` event does not throw.
 
+## What it reports
+
+Once a minute, and on `close()`, the SDK tells Ropia how flags evaluated, so
+the console can show evaluation counts, latency and when a flag was last used:
+
+- per flag, outcome, reason and rule: a count and a latency histogram;
+- the names and types of context attributes, from the first 1,000 contexts of
+  each minute.
+
+It never sends a context value, a user id or a target id, and it does not
+report experiment exposures. A batch that cannot be delivered is sent again
+for up to 24 hours; reporting never delays or fails an evaluation.
+
+`await ropia.flush()` reports at once, for a process about to be frozen.
+`telemetry: false` turns reporting off.
+
 ## Options
 
 | Option | Default | |
@@ -136,11 +152,12 @@ ropia.on('error', error => log.warn({ code: error.code }, error.message));
 | `connectTimeoutMs` | `5000` | How long `connect()` waits. |
 | `idleTimeoutMs` | `45000` | A stream silent this long is reopened. The server writes every 15 seconds. |
 | `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | Back-off bounds. |
+| `telemetry` | `true` | Report evaluation counts. See above. |
 
 ## Not built yet
 
-- Evaluation and exposure telemetry: experiments assign variants, but nothing
-  reports who saw which.
+- Exposure reporting: experiments assign variants, but nothing reports who saw
+  which. It needs end-user identifiers, which Ropia does not collect yet.
 - A ruleset cache on disk, for a process that starts while Ropia is down.
 - Secrets.
 - Browsers and edge runtimes. This is a server SDK and holds a credential.
@@ -179,4 +196,4 @@ It builds the backend, runs it against the development stack on a database of
 its own (`ropia_e2e`, recreated each run), creates a workspace, a flag and a
 credential through the console API, and checks that this SDK follows a flag
 change, a backend restart, a refused secret and a revoked credential, and
-that the console's SDK Health reports this process.
+that the console reports this process in SDK Health and its evaluation counts.
