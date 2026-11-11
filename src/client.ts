@@ -44,6 +44,13 @@ export interface RopiaOptions {
    * context value, user id or target id.
    */
   telemetry?: boolean;
+  /**
+   * Also report which subject received which variant of an experiment, so
+   * the console can show and export exposures. Off by default: it sends the
+   * `userId`, `sessionId` or `targetId` the experiment assigns by, which
+   * identifies your end users. Turn it on only if you may share those ids.
+   */
+  exposures?: boolean;
   /** Send the credential over plain HTTP to a host that is not this machine. */
   allowInsecureHttp?: boolean;
 }
@@ -156,6 +163,7 @@ export class Ropia {
   #resume = true;
 
   #recorder: Recorder | null = null;
+  readonly #exposures: boolean;
   #pending: { batch: Batch; at: number }[] = [];
   #reporting: Promise<void> | undefined;
   #reporter: NodeJS.Timeout | undefined;
@@ -201,6 +209,7 @@ export class Ropia {
     this.#rulesetUrl = root + '/v1/sdk/ruleset';
     this.#telemetryUrl = root + '/v1/sdk/telemetry';
     if (options.telemetry !== false) this.#recorder = new Recorder(Date.now());
+    this.#exposures = options.exposures === true;
 
     if (typeof runtime?.service !== 'string' || !SERVICE.test(runtime.service)) {
       throw new TypeError('runtime.service must be 1–100 characters of A-Z a-z 0-9 . _ -');
@@ -273,6 +282,10 @@ export class Ropia {
     const started = performance.now();
     const result: FlagResult = this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
     recorder.record(key, result, (performance.now() - started) * 1000, context);
+    if (this.#exposures && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
+      const exposure = this.#evaluator?.exposure(key, context);
+      if (exposure !== undefined) recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now());
+    }
     if (recorder.full) void this.#report();
     return result;
   }
