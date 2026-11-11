@@ -178,4 +178,5 @@ Needs Docker, Go and a `ropia-be` checkout beside this one, or `ROPIA_BE_DIR`.
 It builds the backend, runs it against the development stack on a database of
 its own (`ropia_e2e`, recreated each run), creates a workspace, a flag and a
 credential through the console API, and checks that this SDK follows a flag
-change, a backend restart, a refused secret and a revoked credential.
+change, a backend restart, a refused secret and a revoked credential, and
+that the console's SDK Health reports this process.
