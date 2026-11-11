@@ -375,3 +375,40 @@ test('reports nothing when telemetry is off or nothing was evaluated', async () 
   await off.close();
   assert.equal(server.batches.length, 0);
 });
+
+test('reports experiment exposures only when asked to', async () => {
+  const experiment = { exposureUnit: 'user_id', variants: [{ id: 'control', trafficPercent: 50 }, { id: 'variant-b', trafficPercent: 50 }] };
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(1, { flags: [{ ...(flag('onboarding', true) as object), experiment }, flag('plain', true)] }), 1);
+  };
+  const evaluate = (ropia: Ropia): string[] => {
+    const variants = ['usr_1', 'usr_2', 'usr_1', 42].map(userId => ropia.flagDetail('onboarding', { userId }).variantId!);
+    ropia.flag('onboarding', {});
+    ropia.flag('plain', { userId: 'usr_3' });
+    return variants;
+  };
+
+  const silent = client();
+  await silent.connect();
+  evaluate(silent);
+  await silent.close();
+  assert.equal(server.batches[0]!.batch.exposures, undefined);
+  assert.ok(!JSON.stringify(server.batches[0]!.batch).includes('usr_'));
+
+  const reporting = client({ exposures: true });
+  await reporting.connect();
+  const variants = evaluate(reporting);
+  await reporting.close();
+  const exposures = server.batches[1]!.batch.exposures as { subjectId: string; firstExposedAt: string; lastExposedAt: string }[];
+  assert.deepEqual(
+    exposures.map(({ firstExposedAt, lastExposedAt, ...rest }) => rest),
+    [
+      { exposureUnit: 'user_id', flagKey: 'onboarding', subjectId: 'usr_1', variantId: variants[0] },
+      { exposureUnit: 'user_id', flagKey: 'onboarding', subjectId: 'usr_2', variantId: variants[1] },
+      { exposureUnit: 'user_id', flagKey: 'onboarding', subjectId: '42', variantId: variants[3] },
+    ],
+  );
+  assert.equal(variants[0], variants[2]);
+  assert.ok(exposures.every(e => Date.parse(e.lastExposedAt) >= Date.parse(e.firstExposedAt)));
+});
