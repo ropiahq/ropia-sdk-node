@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -48,6 +49,10 @@ export interface Stream {
 export class FakeRopia {
   readonly streams: Stream[] = [];
   readonly fetches: IncomingMessage[] = [];
+  /** Telemetry batches received, parsed, with the request that carried each. */
+  readonly batches: { request: IncomingMessage; batch: any }[] = [];
+  /** The status the next telemetry requests are answered with. */
+  telemetryStatus = 202;
   onStream: (stream: Stream, response: ServerResponse) => void = () => {};
   onFetch: (request: IncomingMessage, response: ServerResponse) => void = (_, response) => response.writeHead(503).end();
   private readonly server: Server;
@@ -55,6 +60,17 @@ export class FakeRopia {
 
   constructor() {
     this.server = createServer((request, response) => {
+      if (request.url === '/v1/sdk/telemetry') {
+        const chunks: Buffer[] = [];
+        request.on('data', chunk => chunks.push(chunk));
+        request.on('end', () => {
+          const raw = Buffer.concat(chunks);
+          const text = request.headers['content-encoding'] === 'gzip' ? gunzipSync(raw) : raw;
+          this.batches.push({ request, batch: JSON.parse(text.toString()) });
+          response.writeHead(this.telemetryStatus).end();
+        });
+        return;
+      }
       if (request.url === '/v1/sdk/ruleset') {
         this.fetches.push(request);
         this.onFetch(request, response);
