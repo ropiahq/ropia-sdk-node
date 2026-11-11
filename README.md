@@ -130,8 +130,15 @@ the console can show evaluation counts, latency and when a flag was last used:
 - the names and types of context attributes, from the first 1,000 contexts of
   each minute.
 
-It never sends a context value, a user id or a target id, and it does not
-report experiment exposures. A batch that cannot be delivered is sent again
+By default it never sends a context value, a user id or a target id.
+
+Experiments are the exception you can choose. With `exposures: true` the SDK
+also reports which subject received which variant, so the console can show and
+export an experiment's exposures. That sends the `userId`, `sessionId` or
+`targetId` the experiment assigns by, for flags running an experiment only.
+These identify your end users: turn it on only if you may share them with
+Ropia. Ropia records exposures from Production and deletes them 90 days after
+the experiment ends. A batch that cannot be delivered is sent again
 for up to 24 hours; reporting never delays or fails an evaluation.
 
 `await ropia.flush()` reports at once, for a process about to be frozen.
@@ -153,11 +160,10 @@ for up to 24 hours; reporting never delays or fails an evaluation.
 | `idleTimeoutMs` | `45000` | A stream silent this long is reopened. The server writes every 15 seconds. |
 | `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | Back-off bounds. |
 | `telemetry` | `true` | Report evaluation counts. See above. |
+| `exposures` | `false` | Report experiment exposures, which carry end-user ids. See above. |
 
 ## Not built yet
 
-- Exposure reporting: experiments assign variants, but nothing reports who saw
-  which. It needs end-user identifiers, which Ropia does not collect yet.
 - A ruleset cache on disk, for a process that starts while Ropia is down.
 - Secrets.
 - Browsers and edge runtimes. This is a server SDK and holds a credential.
