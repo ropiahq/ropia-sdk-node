@@ -6,6 +6,8 @@ const BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50
 const BUCKETS = BOUNDS.length + 1;
 const MAX_OUTCOMES = 10_000;
 const MAX_ATTRIBUTES = 200;
+const MAX_EXPOSURES = 10_000;
+const MAX_SUBJECT_LENGTH = 200;
 const MAX_NESTING = 8;
 const MAX_WINDOW_MS = 10 * 60_000;
 /**
@@ -26,6 +28,15 @@ interface Outcome {
   variantId: string | null;
 }
 
+export interface Exposure {
+  exposureUnit: string;
+  firstExposedAt: string;
+  flagKey: string;
+  lastExposedAt: string;
+  subjectId: string;
+  variantId: string;
+}
+
 export interface Batch {
   batchId: string;
   rulesetVersion: number | null;
@@ -34,6 +45,8 @@ export interface Batch {
   evaluations: Outcome[];
   contextCount: number;
   attributes: { key: string; seenCount: number; type: AttributeType }[];
+  /** Present only when the application turned exposure reporting on. */
+  exposures?: Exposure[];
 }
 
 const CROCKFORD = '0123456789abcdefghjkmnpqrstvwxyz';
@@ -49,11 +62,14 @@ function ulid(now: number): string {
 
 /**
  * Counts flag evaluations between two reports. It keeps counts, never the
- * evaluations themselves: no context value, user id or target id is recorded.
+ * evaluations themselves. The one identifier it can hold is the subject of an
+ * experiment exposure, and only through `expose`, which the client calls
+ * when the application asked for exposures to be reported.
  */
 export class Recorder {
   private outcomes = new Map<string, Outcome>();
   private attributes = new Map<string, number>();
+  private exposures = new Map<string, Exposure>();
   private contexts = 0;
   private since: number;
 
@@ -84,6 +100,17 @@ export class Recorder {
     if (this.contexts < MAX_CONTEXTS) {
       this.contexts++;
       if (context != null) this.observe('', context, 0);
+    }
+  }
+
+  /** Notes that a subject received a variant. A subject is reported once per window, with the first and last time. */
+  expose(flagKey: string, exposureUnit: string, subjectId: string, variantId: string, now: number): void {
+    const id = `${flagKey}\n${subjectId}`;
+    const at = new Date(now).toISOString();
+    const exposure = this.exposures.get(id);
+    if (exposure !== undefined) exposure.lastExposedAt = at;
+    else if (this.exposures.size < MAX_EXPOSURES && subjectId.length <= MAX_SUBJECT_LENGTH) {
+      this.exposures.set(id, { exposureUnit, firstExposedAt: at, flagKey, lastExposedAt: at, subjectId, variantId });
     }
   }
 
@@ -122,6 +149,10 @@ export class Recorder {
       if (key.length <= 200) {
         batch.attributes.push({ key, seenCount: Math.min(seen, this.contexts), type: id.slice(0, split) as AttributeType });
       }
+    }
+    if (this.exposures.size > 0) {
+      batch.exposures = [...this.exposures.values()];
+      this.exposures = new Map();
     }
     this.outcomes = new Map();
     this.attributes = new Map();
