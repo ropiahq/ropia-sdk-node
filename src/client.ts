@@ -2,7 +2,9 @@ import { hostname } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseDocument, RulesetError } from './document.ts';
 import { Evaluator, type ConfigResult, type Context, type FlagResult, type Result } from './evaluate.ts';
+import { gzipSync } from 'node:zlib';
 import { EventParser, type ServerEvent } from './sse.ts';
+import { Recorder, type Batch } from './telemetry.ts';
 import { SDK_VERSION } from './version.ts';
 
 export interface RopiaOptions {
@@ -36,6 +38,12 @@ export interface RopiaOptions {
   /** Reconnect back-off bounds. Defaults 1 s and 60 s. */
   retryBaseMs?: number;
   retryMaxMs?: number;
+  /**
+   * Report flag evaluation counts to Ropia once a minute (the default). Only
+   * counts, latency and the names of context attributes are sent: never a
+   * context value, user id or target id.
+   */
+  telemetry?: boolean;
   /** Send the credential over plain HTTP to a host that is not this machine. */
   allowInsecureHttp?: boolean;
 }
@@ -87,6 +95,12 @@ const REGION = /^[A-Za-z0-9._-]{0,64}$/;
 const PRINTABLE = /^[\x20-\x7e]+$/;
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ active: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 const FETCH_TIMEOUT_MS = 15_000;
+const REPORT_EVERY_MS = 60_000;
+const REPORT_TIMEOUT_MS = 10_000;
+/** Batches waiting to be sent again. Older ones are dropped first. */
+const MAX_PENDING = 10;
+const PENDING_FOR_MS = 24 * 60 * 60_000;
+const GZIP_FROM_BYTES = 4096;
 /** Consecutive stream failures before the plain fetch is tried as well. */
 const FETCH_AFTER_FAILURES = 3;
 
@@ -141,6 +155,12 @@ export class Ropia {
   /** Whether the next stream may resume from the held version. */
   #resume = true;
 
+  #recorder: Recorder | null = null;
+  #pending: { batch: Batch; at: number }[] = [];
+  #reporting: Promise<void> | undefined;
+  #reporter: NodeJS.Timeout | undefined;
+  readonly #telemetryUrl: string;
+
   readonly #streamUrl: string;
   readonly #rulesetUrl: string;
   readonly #headers: Record<string, string>;
@@ -179,6 +199,8 @@ export class Ropia {
     const root = base.origin + base.pathname.replace(/\/+$/, '');
     this.#streamUrl = root + '/v1/sdk/stream';
     this.#rulesetUrl = root + '/v1/sdk/ruleset';
+    this.#telemetryUrl = root + '/v1/sdk/telemetry';
+    if (options.telemetry !== false) this.#recorder = new Recorder(Date.now());
 
     if (typeof runtime?.service !== 'string' || !SERVICE.test(runtime.service)) {
       throw new TypeError('runtime.service must be 1–100 characters of A-Z a-z 0-9 . _ -');
@@ -232,17 +254,27 @@ export class Ropia {
       };
     });
     this.#task = this.#run();
+    if (this.#recorder !== null) {
+      this.#reporter = setInterval(() => void this.#report(), REPORT_EVERY_MS);
+      // Reporting alone must not keep a process alive.
+      this.#reporter.unref();
+    }
     return this.#startup;
   }
 
   /** `fallback` is returned only while the flag is unknown: before the first ruleset, or when the key is not in it. */
   flag(key: string, context?: Context, fallback = false): boolean {
-    const evaluator = this.#evaluator;
-    return evaluator === null ? fallback : evaluator.flag(key, context, fallback).value;
+    return this.flagDetail(key, context, fallback).value;
   }
 
   flagDetail(key: string, context?: Context, fallback = false): FlagResult {
-    return this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+    const recorder = this.#recorder;
+    if (recorder === null) return this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+    const started = performance.now();
+    const result: FlagResult = this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+    recorder.record(key, result, (performance.now() - started) * 1000, context);
+    if (recorder.full) void this.#report();
+    return result;
   }
 
   /** The value is shared and frozen; copy it before changing it. */
@@ -296,10 +328,22 @@ export class Ropia {
     return () => void listeners.delete(listener);
   }
 
+  /**
+   * Reports the evaluations counted so far without waiting for the minute to
+   * end: for a process about to be frozen or stopped. It never rejects.
+   */
+  flush(): Promise<void> {
+    return this.#report();
+  }
+
   /** Ends the connection and its timers. The last ruleset keeps answering evaluations. */
   async close(): Promise<void> {
     this.#closed = true;
     this.#connected = false;
+    clearInterval(this.#reporter);
+    // The last counts are sent before the connection is torn down.
+    if (this.#startup !== undefined && !this.#stopped) await this.#report(2_000);
+    this.#recorder = null;
     this.#lifetime.abort();
     this.#settle(false);
     await this.#task;
@@ -311,6 +355,48 @@ export class Ropia {
         listener(payload);
       } catch {
         // A listener must not be able to end the connection.
+      }
+    }
+  }
+
+  /** Sends what was counted since the last report, and anything still waiting from earlier ones. */
+  #report(timeoutMs = REPORT_TIMEOUT_MS): Promise<void> {
+    return (this.#reporting ??= this.#send(timeoutMs).finally(() => (this.#reporting = undefined)));
+  }
+
+  async #send(timeoutMs: number): Promise<void> {
+    const now = Date.now();
+    const batch = this.#recorder?.take(now, this.#evaluator?.document.version ?? null);
+    if (batch !== undefined) this.#pending.push({ batch, at: now });
+    while (this.#pending.length > MAX_PENDING || (this.#pending.length > 0 && now - this.#pending[0]!.at > PENDING_FOR_MS)) {
+      this.#pending.shift();
+    }
+    while (this.#pending.length > 0 && !this.#stopped) {
+      const body = JSON.stringify(this.#pending[0]!.batch);
+      const headers: Record<string, string> = { ...this.#headers, 'Content-Type': 'application/json' };
+      let payload: string | Uint8Array = body;
+      if (body.length >= GZIP_FROM_BYTES) {
+        payload = gzipSync(body);
+        headers['Content-Encoding'] = 'gzip';
+      }
+      let status: number;
+      try {
+        const response = await fetch(this.#telemetryUrl, {
+          method: 'POST', headers, body: payload, redirect: 'error',
+          signal: AbortSignal.any([this.#lifetime.signal, AbortSignal.timeout(timeoutMs)]),
+        });
+        status = response.status;
+        await response.body?.cancel();
+      } catch {
+        return;
+      }
+      // Sent again later, under the same id, only when it may yet be accepted.
+      if (status === 429 || status >= 500) return;
+      this.#pending.shift();
+      if (status === 401 || status === 403) {
+        this.#recorder = null;
+        this.#pending = [];
+        clearInterval(this.#reporter);
       }
     }
   }
@@ -337,6 +423,8 @@ export class Ropia {
         this.#emit('error', error);
         if (error.fatal) {
           this.#stopped = true;
+          this.#recorder = null;
+          clearInterval(this.#reporter);
           this.#settle(false);
           break;
         }
