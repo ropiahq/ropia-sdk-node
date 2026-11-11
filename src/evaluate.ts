@@ -315,6 +315,19 @@ class Evaluation {
     return matched(true, 'ELIGIBLE', ruleId);
   }
 
+  /** The id an experiment assigns by, as it was hashed. */
+  subject(unit: string): string | undefined {
+    switch (unit) {
+      case 'user_id':
+        return this.reserved('userId');
+      case 'session_id':
+        return this.reserved('sessionId');
+      case 'tenant_id':
+        return this.reserved('targetId');
+    }
+    return undefined;
+  }
+
   /** The caller's plan: the context's own, else the registered target's. */
   plan(): string | undefined {
     const raw = stringify(this.context['plan']) ?? this.index.targetPlans.get(this.targetId());
@@ -366,6 +379,17 @@ export class Evaluator {
   /** `fallback` is returned only when the flag is not in the document. */
   flag(key: string, context: Context | null | undefined, fallback: boolean): FlagResult {
     return new Evaluation(this, context).flag(key, fallback, undefined);
+  }
+
+  /**
+   * Who an EXPERIMENT result was assigned to: the flag's exposure unit and the
+   * context's id for it. Undefined when the flag has no experiment.
+   */
+  exposure(key: string, context: Context | null | undefined): { unit: string; subjectId: string } | undefined {
+    const unit = this.flags.get(key)?.experiment?.exposureUnit;
+    if (unit === undefined) return undefined;
+    const subjectId = new Evaluation(this, context).subject(unit);
+    return subjectId === undefined ? undefined : { unit, subjectId };
   }
 
   /** A config's value for the context's target, or `fallback` when the config is not in the document. */
