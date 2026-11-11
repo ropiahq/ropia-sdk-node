@@ -300,3 +300,78 @@ test('refuses a configuration that cannot work', () => {
   new Ropia({ ...base, baseUrl: 'http://ropia.internal:8080', allowInsecureHttp: true });
   new Ropia({ ...base, baseUrl: 'https://ropia.example.com/gateway/' });
 });
+
+test('reports what it evaluated when it closes, and nothing about who', async () => {
+  const targeting = { mode: 'rules', noMatch: 'off', segmentId: null, rules: [{ id: 'rule_pro', match: 'all', name: 'Pro', conditions: [{ attribute: 'user.plan', operator: 'equals', value: 'pro' }] }] };
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(9, { flags: [{ ...(flag('checkout', true) as object), targeting }] }), 9);
+  };
+  const ropia = client();
+  await ropia.connect();
+  for (let i = 0; i < 3; i++) ropia.flag('checkout', { userId: 'usr_secret', user: { plan: 'pro' }, beta: true });
+  ropia.flag('checkout', { userId: 'usr_other', user: { plan: 'free' }, seats: 4 });
+  ropia.flagDetail('missing', undefined, true);
+  await ropia.close();
+
+  assert.equal(server.batches.length, 1);
+  const { request, batch } = server.batches[0]!;
+  assert.equal(request.headers['x-ropia-runtime-id'], 'host-1');
+  assert.equal(request.headers.authorization, 'Basic ' + Buffer.from('rp_client_test:rp_secret_test').toString('base64'));
+  assert.match(batch.batchId, /^[0-9a-hjkmnp-tv-z]{26}$/);
+  assert.equal(batch.rulesetVersion, 9);
+  assert.ok(Date.parse(batch.windowEnd) > Date.parse(batch.windowStart));
+  const outcomes = batch.evaluations.map((e: any) => [e.flagKey, e.value, e.reason, e.ruleId, e.variantId, e.count]);
+  assert.deepEqual(outcomes, [
+    ['checkout', true, 'ELIGIBLE', 'rule_pro', null, 3],
+    ['checkout', false, 'NO_MATCH', null, null, 1],
+    ['missing', true, 'NOT_FOUND', null, null, 1],
+  ]);
+  for (const e of batch.evaluations) {
+    assert.equal(e.latencyMicros.length, 15);
+    assert.equal(e.latencyMicros.reduce((sum: number, n: number) => sum + n, 0), e.count);
+  }
+  assert.equal(batch.contextCount, 5);
+  assert.deepEqual(batch.attributes.sort((a: any, b: any) => a.key.localeCompare(b.key)), [
+    { key: 'beta', seenCount: 3, type: 'boolean' },
+    { key: 'seats', seenCount: 1, type: 'number' },
+    { key: 'user.plan', seenCount: 4, type: 'string' },
+    { key: 'userId', seenCount: 4, type: 'string' },
+  ]);
+  assert.ok(!JSON.stringify(batch).includes('usr_'), 'a context value was reported');
+  assert.deepEqual(Object.keys(batch).sort(), ['attributes', 'batchId', 'contextCount', 'evaluations', 'rulesetVersion', 'windowEnd', 'windowStart']);
+});
+
+test('sends a refused batch again under the same id', async () => {
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(1, { flags: [flag('checkout', true)] }), 1);
+  };
+  const ropia = client();
+  await ropia.connect();
+  ropia.flag('checkout');
+  server.telemetryStatus = 503;
+  await ropia.flush();
+  ropia.flag('checkout');
+  server.telemetryStatus = 202;
+  await ropia.close();
+  assert.equal(server.batches.length, 3);
+  const ids = server.batches.map(received => received.batch.batchId);
+  assert.equal(ids[0], ids[1]);
+  assert.notEqual(ids[1], ids[2]);
+});
+
+test('reports nothing when telemetry is off or nothing was evaluated', async () => {
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(1, { flags: [flag('checkout', true)] }), 1);
+  };
+  const quiet = client();
+  await quiet.connect();
+  await quiet.close();
+  const off = client({ telemetry: false });
+  await off.connect();
+  off.flag('checkout');
+  await off.close();
+  assert.equal(server.batches.length, 0);
+});
