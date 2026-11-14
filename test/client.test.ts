@@ -55,7 +55,7 @@ test('answers with fallbacks until a ruleset arrives, then from the ruleset', as
   assert.equal(headers['x-ropia-runtime-service'], 'checkout-api');
   assert.equal(headers['x-ropia-runtime-id'], 'host-1');
   assert.equal(headers['x-ropia-runtime-region'], 'eu-west-1');
-  assert.equal(headers['x-ropia-capabilities'], 'maintenance-mode');
+  assert.equal(headers['x-ropia-capabilities'], 'maintenance-mode, notices, patches');
   assert.ok(!Number.isNaN(Date.parse(headers['x-ropia-runtime-started-at'] as string)));
   assert.equal(headers['last-event-id'], undefined);
 });
@@ -411,4 +411,116 @@ test('reports experiment exposures only when asked to', async () => {
   );
   assert.equal(variants[0], variants[2]);
   assert.ok(exposures.every(e => Date.parse(e.lastExposedAt) >= Date.parse(e.firstExposedAt)));
+});
+
+function patch(version: number, changes: Record<string, unknown>): string {
+  return JSON.stringify({ base: version - 1, checksum: 'sha256:' + 'a'.repeat(64), publishedAt: '2026-11-04T10:05:00.000Z', version, ...changes });
+}
+
+test('applies patches to the ruleset it holds', async () => {
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(3, { flags: [flag('checkout', false), flag('search', true)], killSwitches: [{ killSwitchKey: 'payments', state: 'ready' }] }), 3);
+  };
+  const ropia = client();
+  const updates: number[] = [];
+  ropia.on('update', update => updates.push(update.version));
+  assert.equal(await ropia.connect(), true);
+  const stream = await server.stream(1);
+
+  stream.send('ruleset-patch', patch(4, { flags: { remove: ['search'], set: [flag('checkout', true), flag('banner', true)] } }), 4);
+  await until(() => ropia.status.version === 4, 'the first patch');
+  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.flag('banner'), true);
+  assert.deepEqual(ropia.flagDetail('search'), { value: false, reason: 'NOT_FOUND' });
+  assert.equal(ropia.isKilled('payments'), false);
+  assert.equal(ropia.status.publishedAt, '2026-11-04T10:05:00.000Z');
+
+  stream.send('ruleset-patch', patch(5, {
+    killSwitches: { remove: [], set: [{ killSwitchKey: 'payments', state: 'triggered' }] },
+    maintenanceMode: { autoDisableAt: null, config: { httpResponse: '503 Service Unavailable', maintenanceMessage: 'Back soon.', retryAfterSeconds: 60 }, status: 'active' },
+  }), 5);
+  await until(() => ropia.status.version === 5, 'the second patch');
+  assert.equal(ropia.isKilled('payments'), true);
+  assert.equal(ropia.flag('checkout'), true);
+  assert.deepEqual(ropia.maintenance(), { active: true, message: 'Back soon.', httpResponse: '503 Service Unavailable', retryAfterSeconds: 60 });
+
+  // One it already holds changes nothing.
+  stream.send('ruleset-patch', patch(5, { flags: { remove: ['checkout'], set: [] } }), 5);
+  stream.send('heartbeat', '{"version":5}');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(ropia.flag('checkout'), true);
+  assert.deepEqual(updates, [3, 4, 5]);
+  assert.equal(server.streams.length, 1);
+});
+
+test('starts again from the document when a patch does not fit the version held', async () => {
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    if (server.streams.length === 1) {
+      stream.send('ruleset', seal(3, { flags: [flag('checkout', false)] }), 3);
+      stream.send('ruleset-patch', patch(6, { flags: { remove: [], set: [flag('checkout', true)] } }), 6);
+    } else {
+      stream.send('ruleset', seal(6, { flags: [flag('checkout', true)] }), 6);
+    }
+  };
+  const ropia = client();
+  await ropia.connect();
+  await until(() => ropia.status.version === 6, 'the document after the patch that did not fit');
+  assert.equal(ropia.flag('checkout'), true);
+  assert.equal((await server.stream(2)).request.headers['last-event-id'], undefined);
+});
+
+test('downloads an announced ruleset from where it is published, without its credential', async () => {
+  server.published.set('tok/4.json', seal(4, { flags: [flag('checkout', true)] }));
+  server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset-available', JSON.stringify({ url: baseUrl + '/cdn/tok/4.json', version: 4 }), 4);
+  };
+  const ropia = client();
+  assert.equal(await ropia.connect(), true);
+  assert.equal(ropia.status.version, 4);
+  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(server.downloads.length, 1);
+  assert.equal(server.downloads[0]!.headers.authorization, undefined);
+  assert.equal(server.downloads[0]!.headers['x-ropia-runtime-id'], undefined);
+  assert.equal(server.fetches.length, 0);
+
+  // What is not there to download is fetched from Ropia.
+  server.onFetch = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(seal(5, { flags: [flag('checkout', false)] }));
+  (await server.stream(1)).send('ruleset-available', JSON.stringify({ url: baseUrl + '/cdn/tok/5.json', version: 5 }), 5);
+  await until(() => ropia.status.version === 5, 'the fetch after a failed download');
+  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(server.fetches.length, 1);
+  assert.ok(server.fetches[0]!.headers.authorization);
+});
+
+test('a polling client asks Ropia once and then reads what is published', async () => {
+  server.published.set('tok/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:00:00.123Z', url: baseUrl + '/cdn/tok/4.json', version: 4 }));
+  server.published.set('tok/4.json', seal(4, { flags: [flag('checkout', true)] }));
+  server.onDelivery = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' })
+    .end(JSON.stringify({ version: 4, documentUrl: baseUrl + '/cdn/tok/4.json', pointerUrl: baseUrl + '/cdn/tok/current.json', pointerMaxAgeSeconds: 10 }));
+  const ropia = client({ stream: false, pollIntervalMs: 10 });
+  assert.equal(await ropia.connect(), true);
+  assert.equal(ropia.flag('checkout'), true);
+
+  server.published.set('tok/5.json', seal(5, { flags: [flag('checkout', false)] }));
+  server.published.set('tok/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:05:00.000Z', url: baseUrl + '/cdn/tok/5.json', version: 5 }));
+  await until(() => ropia.status.version === 5, 'the next published version');
+  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(server.deliveries.length, 1);
+  assert.equal(server.fetches.length, 0);
+  assert.equal(server.streams.length, 0);
+  assert.ok(server.downloads.every(request => request.headers.authorization === undefined));
+
+  // The path is replaced: the client takes that round from Ropia and asks where to read next.
+  server.published.clear();
+  server.published.set('new/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:06:00.000Z', url: baseUrl + '/cdn/new/6.json', version: 6 }));
+  server.published.set('new/6.json', seal(6, { flags: [flag('checkout', true)] }));
+  server.onFetch = (_, response) => response.writeHead(304).end();
+  server.onDelivery = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' })
+    .end(JSON.stringify({ version: 6, documentUrl: baseUrl + '/cdn/new/6.json', pointerUrl: baseUrl + '/cdn/new/current.json', pointerMaxAgeSeconds: 10 }));
+  await until(() => ropia.status.version === 6, 'the version under the new path');
+  assert.equal(server.deliveries.length, 2);
+  assert.ok(server.fetches.length >= 1);
 });
