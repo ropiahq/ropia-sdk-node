@@ -109,6 +109,24 @@ A flag that needs an id the context does not carry is off, with the reason
 Every ruleset is checked against its checksum and schema version before it
 replaces the one in use. One that fails is dropped and fetched again.
 
+## How changes arrive
+
+The stream carries small notices, not documents. A change usually arrives as
+a patch of what changed, applied to the ruleset held. Otherwise Ropia names
+where the new version is published and the SDK downloads it from there,
+without sending its credential; if that fails it fetches from Ropia itself.
+
+A kill switch or maintenance mode always arrives at once. Other changes arrive
+at once on plans with instant updates, and within about 30 seconds otherwise.
+
+With `stream: false` the SDK asks Ropia once where rulesets are published and
+then polls that address. Nothing reaches such a process between polls,
+including a kill switch.
+
+To put many processes behind one connection, run `ropia-relay` in your own
+network and give each process the relay's address as `baseUrl`, with the same
+credential the relay uses.
+
 ## Watching it
 
 ```ts
@@ -123,7 +141,7 @@ ropia.on('error', error => log.warn({ code: error.code }, error.message));
 
 ## What it reports
 
-Once a minute, and on `close()`, the SDK tells Ropia how flags evaluated, so
+A minute after connecting, then every five minutes, and on `close()`, the SDK tells Ropia how flags evaluated, so
 the console can show evaluation counts, latency and when a flag was last used:
 
 - per flag, outcome, reason and rule: a count and a latency histogram;
@@ -154,7 +172,7 @@ for up to 24 hours; reporting never delays or fails an evaluation.
 | `runtime.id` | host name and process id | Identifies this process. |
 | `runtime.region`, `runtime.name` | | Shown in the console. |
 | `environment` | | The environment's slug or key. A credential for another environment is then refused. |
-| `stream` | `true` | `false` fetches every `pollIntervalMs` instead of holding a stream. |
+| `stream` | `true` | `false` asks every `pollIntervalMs` instead of holding a stream. For a process that cannot hold a connection: a kill switch then arrives with the next poll, not at once. |
 | `pollIntervalMs` | `30000` | |
 | `connectTimeoutMs` | `5000` | How long `connect()` waits. |
 | `idleTimeoutMs` | `45000` | A stream silent this long is reopened. The server writes every 15 seconds. |
