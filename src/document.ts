@@ -162,3 +162,85 @@ export function parseDocument(text: string): RulesetDocument {
   }
   return doc;
 }
+
+/** What happened to one collection between two versions. */
+export interface Changes<T> {
+  /** Keys of the items that are gone. */
+  remove: string[];
+  /** Items that are new or different, whole. */
+  set: T[];
+}
+
+/** Turns version `base` of a document into `version`. A collection that did not change is absent. */
+export interface RulesetPatch {
+  base: number;
+  checksum: string;
+  configs?: Changes<Config>;
+  entitlements?: Changes<Entitlement>;
+  flags?: Changes<Flag>;
+  killSwitches?: Changes<{ killSwitchKey: string; state: string }>;
+  maintenanceMode?: MaintenanceMode;
+  publishedAt: string;
+  segments?: Changes<Segment>;
+  targets?: Changes<{ plan: string; targetId: string }>;
+  version: number;
+}
+
+const COLLECTIONS = ['configs', 'entitlements', 'flags', 'killSwitches', 'segments', 'targets'] as const;
+
+/** Parses a patch as the server sent it. */
+export function parsePatch(text: string): RulesetPatch {
+  let patch: RulesetPatch;
+  try {
+    patch = JSON.parse(text);
+  } catch {
+    throw new RulesetError('The ruleset patch is not valid JSON.');
+  }
+  if (typeof patch !== 'object' || patch === null || !Number.isSafeInteger(patch.version) || !Number.isSafeInteger(patch.base) ||
+      patch.version !== patch.base + 1 || patch.base < 1 || typeof patch.checksum !== 'string' || typeof patch.publishedAt !== 'string') {
+    throw new RulesetError('The ruleset patch is incomplete.');
+  }
+  for (const name of COLLECTIONS) {
+    const changes = patch[name];
+    if (changes !== undefined && (typeof changes !== 'object' || changes === null || !Array.isArray(changes.set) || !Array.isArray(changes.remove))) {
+      throw new RulesetError('The ruleset patch is incomplete.');
+    }
+  }
+  if (patch.maintenanceMode !== undefined && (typeof patch.maintenanceMode !== 'object' || patch.maintenanceMode === null)) {
+    throw new RulesetError('The ruleset patch is incomplete.');
+  }
+  for (const config of patch.configs?.set ?? []) {
+    freeze(config.value);
+    for (const override of config.overrides) freeze(override.value);
+  }
+  return patch;
+}
+
+function merge<T>(items: T[], changes: Changes<T> | undefined, key: (item: T) => string): T[] {
+  if (changes === undefined) return items;
+  const byKey = new Map<string, T>();
+  for (const item of items) byKey.set(key(item), item);
+  for (const gone of changes.remove) byKey.delete(gone);
+  for (const item of changes.set) byKey.set(key(item), item);
+  return [...byKey.values()];
+}
+
+/**
+ * Returns the document a patch makes of the one held. The caller checks that
+ * the patch's base is the version held; the document passed in is not changed.
+ */
+export function applyPatch(doc: RulesetDocument, patch: RulesetPatch): RulesetDocument {
+  return {
+    ...doc,
+    checksum: patch.checksum,
+    publishedAt: patch.publishedAt,
+    version: patch.version,
+    configs: merge(doc.configs, patch.configs, c => c.configKey),
+    entitlements: merge(doc.entitlements, patch.entitlements, e => e.entitlementKey),
+    flags: merge(doc.flags, patch.flags, f => f.flagKey),
+    killSwitches: merge(doc.killSwitches, patch.killSwitches, k => k.killSwitchKey),
+    segments: merge(doc.segments, patch.segments, s => s.id),
+    targets: merge(doc.targets, patch.targets, t => t.targetId),
+    maintenanceMode: patch.maintenanceMode ?? doc.maintenanceMode,
+  };
+}
