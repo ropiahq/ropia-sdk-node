@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { parseDocument, RulesetError } from './document.ts';
+import { applyPatch, parseDocument, parsePatch, RulesetError, type RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type Context, type FlagResult, type Result } from './evaluate.ts';
 import { gzipSync } from 'node:zlib';
 import { EventParser, type ServerEvent } from './sse.ts';
@@ -27,9 +27,14 @@ export interface RopiaOptions {
    * configured in the wrong place.
    */
   environment?: string;
-  /** Hold a stream open (the default), or fetch on an interval when false. */
+  /**
+   * Hold a stream open (the default), or ask on an interval when false. A
+   * stream is how a kill switch or maintenance mode reaches this process at
+   * once; without one they arrive with the next poll. Turn it off only where
+   * a connection cannot be held, such as a function that runs per request.
+   */
   stream?: boolean;
-  /** How often to fetch when `stream` is false. Default 30 s. */
+  /** How often to ask when `stream` is false. Default 30 s. */
   pollIntervalMs?: number;
   /** How long `connect()` waits for the first ruleset. Default 5 s. */
   connectTimeoutMs?: number;
@@ -39,7 +44,8 @@ export interface RopiaOptions {
   retryBaseMs?: number;
   retryMaxMs?: number;
   /**
-   * Report flag evaluation counts to Ropia once a minute (the default). Only
+   * Report flag evaluation counts to Ropia (the default): a minute after
+   * connecting, then every five minutes, and when the client closes. Only
    * counts, latency and the names of context attributes are sent: never a
    * context value, user id or target id.
    */
@@ -102,7 +108,9 @@ const REGION = /^[A-Za-z0-9._-]{0,64}$/;
 const PRINTABLE = /^[\x20-\x7e]+$/;
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ active: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 const FETCH_TIMEOUT_MS = 15_000;
-const REPORT_EVERY_MS = 60_000;
+/** The first report comes early, so a new integration shows in the console within a minute or so. */
+const FIRST_REPORT_MS = 60_000;
+const REPORT_EVERY_MS = 5 * 60_000;
 const REPORT_TIMEOUT_MS = 10_000;
 /** Batches waiting to be sent again. Older ones are dropped first. */
 const MAX_PENDING = 10;
@@ -171,6 +179,10 @@ export class Ropia {
 
   readonly #streamUrl: string;
   readonly #rulesetUrl: string;
+  readonly #deliveryUrl: string;
+  readonly #insecure: boolean;
+  /** Where a polling client asks which version is newest: unknown, not offered (null), or the CDN's URL. */
+  #pointerUrl: string | null | undefined;
   readonly #headers: Record<string, string>;
   readonly #stream: boolean;
   readonly #pollInterval: number;
@@ -207,6 +219,8 @@ export class Ropia {
     const root = base.origin + base.pathname.replace(/\/+$/, '');
     this.#streamUrl = root + '/v1/sdk/stream';
     this.#rulesetUrl = root + '/v1/sdk/ruleset';
+    this.#deliveryUrl = root + '/v1/sdk/delivery';
+    this.#insecure = options.allowInsecureHttp === true;
     this.#telemetryUrl = root + '/v1/sdk/telemetry';
     if (options.telemetry !== false) this.#recorder = new Recorder(Date.now());
     this.#exposures = options.exposures === true;
@@ -231,7 +245,7 @@ export class Ropia {
       'X-Ropia-Runtime-Service': runtime.service,
       'X-Ropia-Runtime-Id': id,
       'X-Ropia-Runtime-Started-At': new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
-      'X-Ropia-Capabilities': 'maintenance-mode',
+      'X-Ropia-Capabilities': 'maintenance-mode, notices, patches',
     };
     if (runtime.region) this.#headers['X-Ropia-Runtime-Region'] = runtime.region;
     if (runtime.name) this.#headers['X-Ropia-Runtime-Name'] = runtime.name;
@@ -264,7 +278,13 @@ export class Ropia {
     });
     this.#task = this.#run();
     if (this.#recorder !== null) {
-      this.#reporter = setInterval(() => void this.#report(), REPORT_EVERY_MS);
+      // A fleet started together must not report together.
+      this.#reporter = setTimeout(() => {
+        void this.#report();
+        if (this.#recorder === null || this.#closed) return;
+        this.#reporter = setInterval(() => void this.#report(), REPORT_EVERY_MS);
+        this.#reporter.unref();
+      }, FIRST_REPORT_MS * (0.75 + Math.random() / 2));
       // Reporting alone must not keep a process alive.
       this.#reporter.unref();
     }
@@ -423,7 +443,7 @@ export class Ropia {
         if (this.#stream) {
           wait = await this.#consume(() => (failures = 0));
         } else {
-          await this.#fetch();
+          await this.#poll();
           this.#online();
           failures = 0;
           wait = this.#pollInterval;
@@ -472,6 +492,10 @@ export class Ropia {
       this.#resume = false;
       throw new RopiaError('RULESET_REJECTED', cause instanceof RulesetError ? cause.message : 'The ruleset could not be read.', { cause });
     }
+    this.#adopt(document);
+  }
+
+  #adopt(document: RulesetDocument): void {
     if (document.version <= this.#version) return;
     this.#evaluator = new Evaluator(document);
     this.#version = document.version;
@@ -499,6 +523,83 @@ export class Ropia {
     }
     if (response.status !== 200) throw await rejection(response);
     this.#load(await response.text());
+  }
+
+  /** Downloads one version from where the server said it is published. No credential is sent there. */
+  async #download(url: string): Promise<void> {
+    const response = await this.#published(url);
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      throw new RopiaError('DOWNLOAD_FAILED', `The published ruleset answered ${response.status}.`, { status: response.status });
+    }
+    this.#load(await response.text());
+  }
+
+  #published(url: string): Promise<Response> {
+    const target = new URL(url);
+    if (target.protocol !== 'https:' && !(target.protocol === 'http:' && (isLocal(target.hostname) || this.#insecure))) {
+      throw new RopiaError('PROTOCOL', 'Ropia named a download address that is not https.');
+    }
+    return fetch(target, {
+      headers: { Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.any([this.#lifetime.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+    });
+  }
+
+  /** Takes a version the stream announced: from where it is published, or from Ropia when that fails. */
+  async #take(url: unknown): Promise<void> {
+    if (typeof url === 'string') {
+      try {
+        return await this.#download(url);
+      } catch (cause) {
+        if (this.#closed) throw cause;
+      }
+    }
+    await this.#fetch();
+  }
+
+  /**
+   * One round of a client that holds no stream. It asks Ropia once where
+   * rulesets are published, then asks there; it comes back to Ropia only when
+   * that stops answering, or when nothing is published.
+   */
+  async #poll(): Promise<void> {
+    if (this.#pointerUrl === undefined) {
+      const response = await fetch(this.#deliveryUrl, {
+        headers: { ...this.#headers, Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.any([this.#lifetime.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+      });
+      if (response.status === 404) {
+        // A server from before delivery existed.
+        await response.body?.cancel();
+        this.#pointerUrl = null;
+      } else if (response.status !== 200) {
+        throw await rejection(response);
+      } else {
+        const delivery = (await response.json()) as { pointerUrl?: unknown };
+        this.#pointerUrl = typeof delivery.pointerUrl === 'string' ? delivery.pointerUrl : null;
+      }
+    }
+    if (this.#pointerUrl === null) return this.#fetch();
+    try {
+      const response = await this.#published(this.#pointerUrl);
+      if (response.status !== 200) {
+        await response.body?.cancel();
+        throw new RopiaError('DOWNLOAD_FAILED', `The published pointer answered ${response.status}.`, { status: response.status });
+      }
+      const pointer = (await response.json()) as { url?: unknown; version?: unknown };
+      if (typeof pointer.version !== 'number' || typeof pointer.url !== 'string') {
+        throw new RopiaError('PROTOCOL', 'The published pointer could not be read.');
+      }
+      if (pointer.version > this.#version) await this.#download(pointer.url);
+    } catch (cause) {
+      if (this.#closed) throw cause;
+      // The path may have been replaced. Ask Ropia again next round, and take this one from it.
+      this.#pointerUrl = undefined;
+      await this.#fetch();
+    }
   }
 
   /**
@@ -551,6 +652,33 @@ export class Ropia {
               this.#online();
               healthy();
               break;
+            case 'ruleset-available':
+              await this.#take(payload(event)['url']);
+              behind = 0;
+              this.#online();
+              healthy();
+              break;
+            case 'ruleset-patch': {
+              let patch;
+              try {
+                patch = parsePatch(event.data);
+              } catch {
+                this.#resume = false;
+                return 0;
+              }
+              if (patch.version <= this.#version) break;
+              const held = this.#evaluator?.document;
+              if (held === undefined || patch.base !== this.#version) {
+                // A patch for a version this process does not hold: start again from the document.
+                this.#resume = false;
+                return 0;
+              }
+              this.#adopt(applyPatch(held, patch));
+              behind = 0;
+              this.#online();
+              healthy();
+              break;
+            }
             case 'heartbeat':
               // Twice in a row rules out a ruleset that is merely on its way.
               behind = Number(payload(event)['version']) > this.#version ? behind + 1 : 0;
