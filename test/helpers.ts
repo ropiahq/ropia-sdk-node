@@ -55,6 +55,12 @@ export class FakeRopia {
   telemetryStatus = 202;
   onStream: (stream: Stream, response: ServerResponse) => void = () => {};
   onFetch: (request: IncomingMessage, response: ServerResponse) => void = (_, response) => response.writeHead(503).end();
+  /** Requests asking where rulesets are published. Answered 404, as a server without delivery would, unless a test says otherwise. */
+  readonly deliveries: IncomingMessage[] = [];
+  onDelivery: (request: IncomingMessage, response: ServerResponse) => void = (_, response) => response.writeHead(404).end();
+  /** What the stand-in CDN serves, by path under /cdn/, and the requests it got. */
+  readonly published = new Map<string, string>();
+  readonly downloads: IncomingMessage[] = [];
   private readonly server: Server;
   private waiting: (() => void)[] = [];
 
@@ -71,7 +77,15 @@ export class FakeRopia {
         });
         return;
       }
-      if (request.url === '/v1/sdk/ruleset') {
+      if (request.url === '/v1/sdk/delivery') {
+        this.deliveries.push(request);
+        this.onDelivery(request, response);
+      } else if (request.url?.startsWith('/cdn/')) {
+        this.downloads.push(request);
+        const body = this.published.get(request.url.slice(5));
+        if (body === undefined) response.writeHead(404).end();
+        else response.writeHead(200, { 'Content-Type': 'application/json' }).end(body);
+      } else if (request.url === '/v1/sdk/ruleset') {
         this.fetches.push(request);
         this.onFetch(request, response);
       } else {
