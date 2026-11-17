@@ -14,7 +14,10 @@ export interface ValueOverride {
 
 export interface Condition {
   attribute: string;
+  /** Folds A–Z on both sides. Means something to the text and list operators only. */
+  ignoreCase: boolean;
   operator: string;
+  /** Empty for the operators that take none. */
   value: string;
 }
 
