@@ -1,0 +1,2235 @@
+{
+  "description": "The operators beyond equals, not_equals, contains and in: prefixes and suffixes, lists, presence, numbers, versions, and ignoreCase.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "starts-with",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "ignoreCase": false,
+                  "operator": "starts_with",
+                  "value": "alex@"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "ends-with",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "ignoreCase": false,
+                  "operator": "ends_with",
+                  "value": "@acme.com"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "not-in",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "region",
+                  "ignoreCase": false,
+                  "operator": "not_in",
+                  "value": " eu ,, uk,"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "exists",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "ignoreCase": false,
+                  "operator": "exists",
+                  "value": ""
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "not-exists",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "ignoreCase": false,
+                  "operator": "not_exists",
+                  "value": ""
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "greater-than",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "orders",
+                  "ignoreCase": false,
+                  "operator": "greater_than",
+                  "value": "100"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "at-least",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "orders",
+                  "ignoreCase": false,
+                  "operator": "at_least",
+                  "value": "100"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "less-than",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "ratio",
+                  "ignoreCase": false,
+                  "operator": "less_than",
+                  "value": "2.5"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "at-most",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "delta",
+                  "ignoreCase": false,
+                  "operator": "at_most",
+                  "value": "-3"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "version-at-least",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "app.version",
+                  "ignoreCase": false,
+                  "operator": "version_at_least",
+                  "value": "2.4.0"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "version-greater-than",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "app.version",
+                  "ignoreCase": false,
+                  "operator": "version_greater_than",
+                  "value": "2.4"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "version-less-than",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "app.version",
+                  "ignoreCase": false,
+                  "operator": "version_less_than",
+                  "value": "v10.0"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "version-at-most",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "app.version",
+                  "ignoreCase": false,
+                  "operator": "version_at_most",
+                  "value": "1.2.3"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-equals",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "ignoreCase": true,
+                  "operator": "equals",
+                  "value": "Pro"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-not-equals",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "plan",
+                  "ignoreCase": true,
+                  "operator": "not_equals",
+                  "value": "free"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-contains",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "ignoreCase": true,
+                  "operator": "contains",
+                  "value": "@ACME."
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-starts-with",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "ignoreCase": true,
+                  "operator": "starts_with",
+                  "value": "ALEX"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-ends-with",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "email",
+                  "ignoreCase": true,
+                  "operator": "ends_with",
+                  "value": ".COM"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-in",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "region",
+                  "ignoreCase": true,
+                  "operator": "in",
+                  "value": "EU, Uk"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-not-in",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "region",
+                  "ignoreCase": true,
+                  "operator": "not_in",
+                  "value": "EU, Uk"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-ascii-only",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "city",
+                  "ignoreCase": true,
+                  "operator": "equals",
+                  "value": "münchen"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "fold-number",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "orders",
+                  "ignoreCase": true,
+                  "operator": "greater_than",
+                  "value": "100"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "on",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "bad-number",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "orders",
+                  "ignoreCase": false,
+                  "operator": "greater_than",
+                  "value": "1e3"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "bad-version",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "rules",
+          "noMatch": "off",
+          "rules": [
+            {
+              "conditions": [
+                {
+                  "attribute": "app.version",
+                  "ignoreCase": false,
+                  "operator": "version_at_least",
+                  "value": "latest"
+                }
+              ],
+              "id": "r",
+              "match": "all",
+              "name": "r"
+            }
+          ],
+          "segmentId": null
+        }
+      }
+    ],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 1,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "starts_with: a prefix",
+      "call": "flag",
+      "key": "starts-with",
+      "context": {
+        "email": "alex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "starts_with: is case-sensitive",
+      "call": "flag",
+      "key": "starts-with",
+      "context": {
+        "email": "Alex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "starts_with: found later is not a prefix",
+      "call": "flag",
+      "key": "starts-with",
+      "context": {
+        "email": "malex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "starts_with: a missing attribute is false",
+      "call": "flag",
+      "key": "starts-with",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ends_with: a suffix",
+      "call": "flag",
+      "key": "ends-with",
+      "context": {
+        "email": "alex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ends_with: found earlier is not a suffix",
+      "call": "flag",
+      "key": "ends-with",
+      "context": {
+        "email": "alex@acme.com.evil.test"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ends_with: a missing attribute is false",
+      "call": "flag",
+      "key": "ends-with",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_in: a value that is not listed",
+      "call": "flag",
+      "key": "not-in",
+      "context": {
+        "region": "us"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_in: a listed value",
+      "call": "flag",
+      "key": "not-in",
+      "context": {
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_in: the last listed value",
+      "call": "flag",
+      "key": "not-in",
+      "context": {
+        "region": "uk"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_in: the context value is not trimmed",
+      "call": "flag",
+      "key": "not-in",
+      "context": {
+        "region": " eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_in: an empty string is a value and empty elements are dropped",
+      "call": "flag",
+      "key": "not-in",
+      "context": {
+        "region": ""
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_in: a missing attribute is false, not true",
+      "call": "flag",
+      "key": "not-in",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "exists: a string",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "exists: an empty string is a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": ""
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "exists: false is a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": false
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "exists: zero is a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": 0
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "exists: a missing attribute",
+      "call": "flag",
+      "key": "exists",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "exists: null is not a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": null
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "exists: an array is not a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": [
+          "pro"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "exists: an object is not a value",
+      "call": "flag",
+      "key": "exists",
+      "context": {
+        "plan": {
+          "name": "pro"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_exists: a missing attribute",
+      "call": "flag",
+      "key": "not-exists",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_exists: null",
+      "call": "flag",
+      "key": "not-exists",
+      "context": {
+        "plan": null
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_exists: an array",
+      "call": "flag",
+      "key": "not-exists",
+      "context": {
+        "plan": [
+          "pro"
+        ]
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "not_exists: a string",
+      "call": "flag",
+      "key": "not-exists",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "not_exists: an empty string is a value",
+      "call": "flag",
+      "key": "not-exists",
+      "context": {
+        "plan": ""
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a larger number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": 101
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "greater_than: the same number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": 100
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a smaller number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": -1
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a fraction above",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": 100.5
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "greater_than: numbers are compared as numbers, not text",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": 99
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a string holding a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": "150"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "greater_than: a long string of digits",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": "100000000000000000000000"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "greater_than: a number at 1e21",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": 1e+21
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "greater_than: a string with an exponent is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": "1e3"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a string with a plus sign is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": "+150"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a string with a space is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": " 150"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a word is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": "many"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a boolean is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": true
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: null is not a number",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {
+        "orders": null
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "greater_than: a missing attribute is false",
+      "call": "flag",
+      "key": "greater-than",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "at_least: the same number",
+      "call": "flag",
+      "key": "at-least",
+      "context": {
+        "orders": 100
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "at_least: just below",
+      "call": "flag",
+      "key": "at-least",
+      "context": {
+        "orders": 99.999
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "at_least: a string written with a fraction",
+      "call": "flag",
+      "key": "at-least",
+      "context": {
+        "orders": "100.0"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "less_than: a smaller number",
+      "call": "flag",
+      "key": "less-than",
+      "context": {
+        "ratio": 0.5
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "less_than: the same number written differently",
+      "call": "flag",
+      "key": "less-than",
+      "context": {
+        "ratio": "2.50"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "less_than: leading zeros are allowed",
+      "call": "flag",
+      "key": "less-than",
+      "context": {
+        "ratio": "02"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "less_than: a string with no digits before the point is not a number",
+      "call": "flag",
+      "key": "less-than",
+      "context": {
+        "ratio": ".5"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "less_than: a string with no digits after the point is not a number",
+      "call": "flag",
+      "key": "less-than",
+      "context": {
+        "ratio": "2."
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "at_most: the same negative number",
+      "call": "flag",
+      "key": "at-most",
+      "context": {
+        "delta": -3
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "at_most: a larger negative number",
+      "call": "flag",
+      "key": "at-most",
+      "context": {
+        "delta": -2.5
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "at_most: a negative string",
+      "call": "flag",
+      "key": "at-most",
+      "context": {
+        "delta": "-4"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "at_most: a lone minus sign is not a number",
+      "call": "flag",
+      "key": "at-most",
+      "context": {
+        "delta": "-"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: the same version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4.0"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a missing group counts as zero",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: groups are compared as numbers, not text",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.10.0"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: an older patch",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.3.9"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: an older major",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: a two-digit major",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "10.0"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a leading v is ignored",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "v2.4.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a leading capital V is ignored",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "V3"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a pre-release label is ignored",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4.0-beta.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a build label is ignored",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4.0+build.5"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a fourth group",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4.0.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: leading zeros in a group",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "02.04.00"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a number",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": 2.4
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a whole number",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": 3
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_least: a word is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "latest"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: an empty string is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": ""
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: an empty group is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2..4"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: a trailing point is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "2.4."
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: only a label is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": "-beta"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: a boolean is not a version",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {
+        "app": {
+          "version": true
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_least: a missing attribute is false",
+      "call": "flag",
+      "key": "version-at-least",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_greater_than: equal with a missing group",
+      "call": "flag",
+      "key": "version-greater-than",
+      "context": {
+        "app": {
+          "version": "2.4.0"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_greater_than: a newer patch",
+      "call": "flag",
+      "key": "version-greater-than",
+      "context": {
+        "app": {
+          "version": "2.4.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_less_than: an older version",
+      "call": "flag",
+      "key": "version-less-than",
+      "context": {
+        "app": {
+          "version": "9.99"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_less_than: the same version",
+      "call": "flag",
+      "key": "version-less-than",
+      "context": {
+        "app": {
+          "version": "10"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_less_than: a newer patch",
+      "call": "flag",
+      "key": "version-less-than",
+      "context": {
+        "app": {
+          "version": "10.0.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_most: the same version",
+      "call": "flag",
+      "key": "version-at-most",
+      "context": {
+        "app": {
+          "version": "1.2.3"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_most: a newer patch",
+      "call": "flag",
+      "key": "version-at-most",
+      "context": {
+        "app": {
+          "version": "1.2.4"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "version_at_most: a pre-release of the same version",
+      "call": "flag",
+      "key": "version-at-most",
+      "context": {
+        "app": {
+          "version": "1.2.3-rc.1"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "version_at_most: a group too long for an integer",
+      "call": "flag",
+      "key": "version-at-most",
+      "context": {
+        "app": {
+          "version": "1.2.99999999999999999999999"
+        }
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase equals: lower case",
+      "call": "flag",
+      "key": "fold-equals",
+      "context": {
+        "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase equals: upper case",
+      "call": "flag",
+      "key": "fold-equals",
+      "context": {
+        "plan": "PRO"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase equals: a different string",
+      "call": "flag",
+      "key": "fold-equals",
+      "context": {
+        "plan": "free"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase not_equals: the same string in another case",
+      "call": "flag",
+      "key": "fold-not-equals",
+      "context": {
+        "plan": "FREE"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase not_equals: a different string",
+      "call": "flag",
+      "key": "fold-not-equals",
+      "context": {
+        "plan": "Pro"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase not_equals: a missing attribute is false",
+      "call": "flag",
+      "key": "fold-not-equals",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase contains",
+      "call": "flag",
+      "key": "fold-contains",
+      "context": {
+        "email": "alex@Acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase starts_with",
+      "call": "flag",
+      "key": "fold-starts-with",
+      "context": {
+        "email": "alex@acme.com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase ends_with",
+      "call": "flag",
+      "key": "fold-ends-with",
+      "context": {
+        "email": "alex@acme.Com"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase in: first element",
+      "call": "flag",
+      "key": "fold-in",
+      "context": {
+        "region": "eu"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase in: last element",
+      "call": "flag",
+      "key": "fold-in",
+      "context": {
+        "region": "UK"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase in: not listed",
+      "call": "flag",
+      "key": "fold-in",
+      "context": {
+        "region": "us"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase not_in: listed in another case",
+      "call": "flag",
+      "key": "fold-not-in",
+      "context": {
+        "region": "Eu"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase not_in: not listed",
+      "call": "flag",
+      "key": "fold-not-in",
+      "context": {
+        "region": "US"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase folds A to Z",
+      "call": "flag",
+      "key": "fold-ascii-only",
+      "context": {
+        "city": "MüNCHEN"
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "ignoreCase folds nothing outside A to Z",
+      "call": "flag",
+      "key": "fold-ascii-only",
+      "context": {
+        "city": "MÜNCHEN"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "ignoreCase means nothing to a number operator",
+      "call": "flag",
+      "key": "fold-number",
+      "context": {
+        "orders": 101
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ELIGIBLE",
+        "ruleId": "r"
+      }
+    },
+    {
+      "name": "error: a number operator whose value is not a number",
+      "call": "flag",
+      "key": "bad-number",
+      "context": {
+        "orders": 5
+      },
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ERROR"
+      }
+    },
+    {
+      "name": "error: the value is checked before the attribute",
+      "call": "flag",
+      "key": "bad-number",
+      "context": {},
+      "default": false,
+      "expect": {
+        "value": true,
+        "reason": "ERROR"
+      }
+    },
+    {
+      "name": "error: a version operator whose value is not a version",
+      "call": "flag",
+      "key": "bad-version",
+      "context": {
+        "app": {
+          "version": "2.4.0"
+        }
+      },
+      "default": true,
+      "expect": {
+        "value": false,
+        "reason": "ERROR"
+      }
+    }
+  ]
+}
