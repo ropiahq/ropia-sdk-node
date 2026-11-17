@@ -110,6 +110,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "nobody"
                 }
@@ -268,6 +269,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "nobody"
                 }
@@ -299,6 +301,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "nobody"
                 }
@@ -330,6 +333,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "nobody"
                 }
@@ -361,6 +365,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "in",
                   "value": "pro, enterprise"
                 }
@@ -392,6 +397,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "in",
                   "value": "pro, enterprise"
                 }
@@ -423,6 +429,7 @@
               "conditions": [
                 {
                   "attribute": "a",
+                  "ignoreCase": false,
                   "operator": "matches",
                   "value": "b"
                 }
@@ -454,6 +461,7 @@
               "conditions": [
                 {
                   "attribute": "a",
+                  "ignoreCase": false,
                   "operator": "matches",
                   "value": "b"
                 }
@@ -485,6 +493,7 @@
               "conditions": [
                 {
                   "attribute": "a",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "b"
                 }
