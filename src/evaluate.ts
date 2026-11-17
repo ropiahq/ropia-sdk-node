@@ -136,6 +136,52 @@ function foldASCII(text: string): string {
 
 const PLANS_FOLDED = PLANS.map(foldASCII);
 
+// Empty elements are dropped, so an empty value is never listed.
+function listed(list: string, value: string): boolean {
+  if (value === '') return false;
+  if (!list.includes(',')) return trimSpace(list) === value;
+  for (const item of list.split(',')) {
+    if (trimSpace(item) === value) return true;
+  }
+  return false;
+}
+
+const NUMBER = /^-?[0-9]+(?:\.[0-9]+)?$/;
+
+// The one number form every SDK agrees on: an optional minus sign, digits,
+// and optionally a point followed by digits. A number too large for a double
+// is not a number.
+function parseNumber(text: string): number | undefined {
+  if (!NUMBER.test(text)) return undefined;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+const VERSION = /^[vV]?([0-9]+(?:\.[0-9]+)*)(?:[-+][^]*)?$/;
+
+// A dotted version: an optional leading "v", then groups of digits. Anything
+// from the first "-" or "+" on is ignored. Groups come back without leading
+// zeros, so they can be ordered as digit strings of any length.
+function parseVersion(text: string): string[] | undefined {
+  const match = VERSION.exec(text);
+  if (match === null) return undefined;
+  const groups = match[1]!.split('.');
+  for (let i = 0; i < groups.length; i++) groups[i] = groups[i]!.replace(/^0+/, '');
+  return groups;
+}
+
+// A missing group counts as zero, so 2.4 equals 2.4.0.
+function compareVersions(a: readonly string[], b: readonly string[]): number {
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const x = a[i] ?? '';
+    const y = b[i] ?? '';
+    if (x.length !== y.length) return x.length < y.length ? -1 : 1;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
 function overrideFor(overrides: readonly BoolOverride[], targetId: string): boolean | undefined {
   if (targetId === '') return undefined;
   for (const override of overrides) {
@@ -156,13 +202,13 @@ class Evaluation {
   }
 
   // A literal top-level key wins over a nested path with the same name.
-  private attribute(name: string): string | undefined {
+  private attribute(name: string): unknown {
     if (Object.hasOwn(this.context, name)) {
       const value = this.context[name];
-      if (!isNested(value)) return stringify(value);
+      if (!isNested(value)) return value;
     }
     if (this.paths === undefined) this.paths = nestedPaths(this.context);
-    return this.paths === null ? undefined : stringify(this.paths.get(name));
+    return this.paths === null ? undefined : this.paths.get(name);
   }
 
   // An empty id counts as missing: hashing it would put every anonymous
@@ -175,22 +221,70 @@ class Evaluation {
     return (this.target ??= lowerASCII(trimSpace(stringify(this.context['targetId']) ?? '')));
   }
 
+  // An attribute that is missing, null, an array or an object has no value,
+  // so only not_exists is true of it. A value the operator cannot read is an
+  // error whatever the context holds.
   private condition(c: Condition): boolean {
-    const got = this.attribute(c.attribute);
+    const raw = this.attribute(c.attribute);
+    let got = stringify(raw);
+    switch (c.operator) {
+      case 'exists':
+        return got !== undefined;
+      case 'not_exists':
+        return got === undefined;
+      case 'greater_than':
+      case 'at_least':
+      case 'less_than':
+      case 'at_most': {
+        const want = parseNumber(c.value);
+        if (want === undefined) throw UNKNOWN;
+        const have = typeof raw === 'number' ? (got === undefined ? undefined : raw)
+          : typeof raw === 'string' ? parseNumber(raw) : undefined;
+        if (have === undefined) return false;
+        switch (c.operator) {
+          case 'greater_than': return have > want;
+          case 'at_least': return have >= want;
+          case 'less_than': return have < want;
+        }
+        return have <= want;
+      }
+      case 'version_greater_than':
+      case 'version_at_least':
+      case 'version_less_than':
+      case 'version_at_most': {
+        const want = parseVersion(c.value);
+        if (want === undefined) throw UNKNOWN;
+        const have = got === undefined ? undefined : parseVersion(got);
+        if (have === undefined) return false;
+        const order = compareVersions(have, want);
+        switch (c.operator) {
+          case 'version_greater_than': return order > 0;
+          case 'version_at_least': return order >= 0;
+          case 'version_less_than': return order < 0;
+        }
+        return order <= 0;
+      }
+    }
+    let want = c.value;
+    if (c.ignoreCase) {
+      want = lowerASCII(want);
+      if (got !== undefined) got = lowerASCII(got);
+    }
     switch (c.operator) {
       case 'equals':
-        return got !== undefined && got === c.value;
+        return got !== undefined && got === want;
       case 'not_equals':
-        return got !== undefined && got !== c.value;
+        return got !== undefined && got !== want;
       case 'contains':
-        return got !== undefined && got.includes(c.value);
+        return got !== undefined && got.includes(want);
+      case 'starts_with':
+        return got !== undefined && got.startsWith(want);
+      case 'ends_with':
+        return got !== undefined && got.endsWith(want);
       case 'in':
-        if (got === undefined || got === '') return false;
-        if (!c.value.includes(',')) return trimSpace(c.value) === got;
-        for (const item of c.value.split(',')) {
-          if (trimSpace(item) === got) return true;
-        }
-        return false;
+        return got !== undefined && listed(want, got);
+      case 'not_in':
+        return got !== undefined && !listed(want, got);
     }
     throw UNKNOWN;
   }
