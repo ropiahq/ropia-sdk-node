@@ -117,6 +117,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "in",
                   "value": "pro, enterprise"
                 }
@@ -332,6 +333,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "in",
                   "value": "pro, enterprise"
                 }
@@ -406,6 +408,7 @@
             "conditions": [
               {
                 "attribute": "user.plan",
+                "ignoreCase": false,
                 "operator": "in",
                 "value": "pro, enterprise"
               }
