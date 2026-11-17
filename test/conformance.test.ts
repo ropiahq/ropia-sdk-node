@@ -52,6 +52,6 @@ for (const name of files) {
 }
 
 test('the suite is complete', () => {
-  assert.ok(files.length >= 9, `found ${files.length} suite files`);
-  assert.ok(total >= 153, `found ${total} cases`);
+  assert.ok(files.length >= 10, `found ${files.length} suite files`);
+  assert.ok(total >= 256, `found ${total} cases`);
 });
