@@ -89,6 +89,17 @@ are addressed with dots: `{ user: { country: 'DE' } }` is `user.country`.
 Strings, numbers and booleans are values; `null`, arrays and other objects are
 not.
 
+A rule compares an attribute as text (equals, contains, starts with, ends
+with, is one of), as a number (greater than, at least, less than, at most), as
+a version (`2.10.0` is above `2.9.0`), or asks only whether it is set. Text is
+matched exactly unless the rule says to ignore case, which covers `A`–`Z`.
+
+- A number rule matches a number, or a string holding a plain decimal such as
+  `"150"` or `"-2.5"`. Send numbers as numbers.
+- A version rule matches `2.4.0`, `v2.4` or `2.4.0-beta.1`; the label after
+  `-` or `+` is ignored.
+- An attribute that is missing matches only "is not set".
+
 A flag that needs an id the context does not carry is off, with the reason
 `ASSIGNMENT_ID_MISSING`.
 
