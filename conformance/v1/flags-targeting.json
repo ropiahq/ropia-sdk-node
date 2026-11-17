@@ -25,6 +25,7 @@
               "conditions": [
                 {
                   "attribute": "plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "pro"
                 }
@@ -56,6 +57,7 @@
               "conditions": [
                 {
                   "attribute": "plan",
+                  "ignoreCase": false,
                   "operator": "not_equals",
                   "value": "free"
                 }
@@ -87,6 +89,7 @@
               "conditions": [
                 {
                   "attribute": "email",
+                  "ignoreCase": false,
                   "operator": "contains",
                   "value": "@acme."
                 }
@@ -118,6 +121,7 @@
               "conditions": [
                 {
                   "attribute": "region",
+                  "ignoreCase": false,
                   "operator": "in",
                   "value": " eu ,, uk,"
                 }
@@ -149,11 +153,13 @@
               "conditions": [
                 {
                   "attribute": "plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "pro"
                 },
                 {
                   "attribute": "region",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "eu"
                 }
@@ -185,11 +191,13 @@
               "conditions": [
                 {
                   "attribute": "plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "pro"
                 },
                 {
                   "attribute": "region",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "eu"
                 }
@@ -246,6 +254,7 @@
               "conditions": [
                 {
                   "attribute": "plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "pro"
                 }
@@ -258,6 +267,7 @@
               "conditions": [
                 {
                   "attribute": "region",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "eu"
                 }
@@ -289,6 +299,7 @@
               "conditions": [
                 {
                   "attribute": "user.plan",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "pro"
                 }
@@ -320,6 +331,7 @@
               "conditions": [
                 {
                   "attribute": "user.account.tier",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "gold"
                 }
@@ -351,6 +363,7 @@
               "conditions": [
                 {
                   "attribute": "seats",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "5"
                 }
@@ -382,6 +395,7 @@
               "conditions": [
                 {
                   "attribute": "ratio",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "1.5"
                 }
@@ -413,6 +427,7 @@
               "conditions": [
                 {
                   "attribute": "delta",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "-0.25"
                 }
@@ -444,6 +459,7 @@
               "conditions": [
                 {
                   "attribute": "rate",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "0.0000001"
                 }
@@ -475,6 +491,7 @@
               "conditions": [
                 {
                   "attribute": "big",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "1e+21"
                 }
@@ -506,6 +523,7 @@
               "conditions": [
                 {
                   "attribute": "big",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "100000000000000000000"
                 }
@@ -537,6 +555,7 @@
               "conditions": [
                 {
                   "attribute": "beta",
+                  "ignoreCase": false,
                   "operator": "equals",
                   "value": "true"
                 }
@@ -751,6 +770,7 @@
             "conditions": [
               {
                 "attribute": "user.beta_tester",
+                "ignoreCase": false,
                 "operator": "equals",
                 "value": "true"
               }
@@ -769,6 +789,7 @@
             "conditions": [
               {
                 "attribute": "plan",
+                "ignoreCase": false,
                 "operator": "equals",
                 "value": "pro"
               }
@@ -781,6 +802,7 @@
             "conditions": [
               {
                 "attribute": "plan",
+                "ignoreCase": false,
                 "operator": "equals",
                 "value": "enterprise"
               }
@@ -809,6 +831,7 @@
             "conditions": [
               {
                 "attribute": "region",
+                "ignoreCase": false,
                 "operator": "in",
                 "value": "eu, uk"
               }
@@ -829,6 +852,7 @@
             "conditions": [
               {
                 "attribute": "plan",
+                "ignoreCase": false,
                 "operator": "equals",
                 "value": "pro"
               }
@@ -943,6 +967,7 @@
             "conditions": [
               {
                 "attribute": "plan",
+                "ignoreCase": false,
                 "operator": "equals",
                 "value": "pro"
               }
