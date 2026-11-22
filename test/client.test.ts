@@ -21,7 +21,7 @@ afterEach(async () => {
 
 function client(options: Partial<RopiaOptions> = {}): Ropia {
   const ropia = new Ropia({
-    baseUrl, clientId: 'rp_client_test', clientSecret: 'rp_secret_test', runtime: { service: 'checkout-api', id: 'host-1', region: 'eu-west-1' },
+    baseUrl, clientId: 'rp_client_test', clientSecret: 'rp_secret_test', app: { name: 'checkout-api', instanceId: 'host-1', region: 'eu-west-1' },
     connectTimeoutMs: 1000, retryBaseMs: 1, retryMaxMs: 5, ...options,
   });
   clients.push(ropia);
@@ -34,20 +34,20 @@ test('answers with fallbacks until a ruleset arrives, then from the ruleset', as
     stream.send('ruleset', seal(3, { flags: [flag('checkout', true)], killSwitches: [{ killSwitchKey: 'payments', state: 'triggered' }] }), 3);
   };
   const ropia = client();
-  assert.equal(ropia.flag('checkout'), false);
-  assert.equal(ropia.flag('checkout', {}, true), true);
-  assert.deepEqual(ropia.flagDetail('checkout'), { value: false, reason: 'NOT_FOUND' });
-  assert.equal(ropia.config('limit', undefined, 5), 5);
-  assert.equal(ropia.entitlement('sso', { plan: 'Enterprise' }), false);
+  assert.equal(ropia.isOn('checkout'), false);
+  assert.equal(ropia.isOn('checkout', {}, true), true);
+  assert.deepEqual(ropia.isOnDetail('checkout'), { value: false, reason: 'NOT_FOUND' });
+  assert.equal(ropia.config('limit', 5), 5);
+  assert.equal(ropia.isAllowed('sso', { plan: 'Enterprise' }), false);
   assert.equal(ropia.isKilled('payments'), false);
-  assert.equal(ropia.maintenance().active, false);
+  assert.equal(ropia.maintenance().refuseRequests, false);
 
   assert.equal(await ropia.connect(), true);
-  assert.equal(ropia.flag('checkout'), true);
-  assert.deepEqual(ropia.flagDetail('checkout'), { value: true, reason: 'ELIGIBLE' });
+  assert.equal(ropia.isOn('checkout'), true);
+  assert.deepEqual(ropia.isOnDetail('checkout'), { value: true, reason: 'ELIGIBLE' });
   assert.equal(ropia.isKilled('payments'), true);
   assert.equal(ropia.isKilled('unknown'), false);
-  assert.deepEqual({ ...ropia.status, lastError: null }, { connected: true, stopped: false, closed: false, version: 3, publishedAt: '2026-11-04T10:00:00.123Z', lastError: null });
+  assert.deepEqual({ ...ropia.status, lastError: null }, { connected: true, gaveUp: false, closed: false, version: 3, publishedAt: '2026-11-04T10:00:00.123Z', lastError: null });
 
   const { headers } = (await server.stream(1)).request;
   assert.equal(headers.authorization, 'Basic ' + Buffer.from('rp_client_test:rp_secret_test').toString('base64'));
@@ -74,12 +74,12 @@ test('takes newer rulesets, ignores older ones and tells listeners', async () =>
   await ropia.connect();
   const stream = await server.stream(1);
   stream.send('ruleset', seal(4, { flags: [flag('checkout', true)] }), 4);
-  await until(() => ropia.flag('checkout'), 'version 4');
+  await until(() => ropia.isOn('checkout'), 'version 4');
   stream.send('ruleset', seal(2, { flags: [flag('checkout', false)] }), 2);
   stream.send('ruleset', seal(5, { flags: [flag('checkout', true), flag('search', true)] }), 5);
-  await until(() => ropia.flag('search'), 'version 5');
+  await until(() => ropia.isOn('search'), 'version 5');
   assert.deepEqual(versions, [3, 4, 5]);
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
 });
 
 test('reconnects with the held version and keeps its ruleset', async () => {
@@ -98,7 +98,7 @@ test('reconnects with the held version and keeps its ruleset', async () => {
   const second = await server.stream(2);
   assert.equal(second.request.headers['last-event-id'], '7');
   await until(() => ropia.status.connected, 'the second stream');
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
   assert.equal(ropia.status.lastError, null);
 });
 
@@ -120,8 +120,8 @@ test('keeps the last ruleset through an outage and recovers', async () => {
   ropia.on('error', error => errors.push(error));
   await ropia.connect();
   await server.stream(3);
-  assert.equal(ropia.flag('checkout'), true);
-  await until(() => !ropia.flag('checkout'), 'version 2');
+  assert.equal(ropia.isOn('checkout'), true);
+  await until(() => !ropia.isOn('checkout'), 'version 2');
   assert.ok(errors.some(error => error.code === 'SERVER_DRAINING' && error.status === 503 && !error.fatal));
   assert.equal(ropia.status.connected, true);
 });
@@ -140,7 +140,7 @@ test('rejects a ruleset with a bad checksum and asks for it again in full', asyn
   (await server.stream(1)).send('ruleset', good.replace('"enabled":true', '"enabled":false'), 2);
   const second = await server.stream(2);
   assert.equal(second.request.headers['last-event-id'], undefined);
-  await until(() => ropia.flag('checkout'), 'the good version 2');
+  await until(() => ropia.isOn('checkout'), 'the good version 2');
   assert.equal(errors[0]?.code, 'RULESET_REJECTED');
 });
 
@@ -173,12 +173,12 @@ test('stops when the credential is revoked and keeps evaluating', async () => {
   const stream = await server.stream(1);
   stream.send('credential-revoked', '{"reason":"rotated"}');
   stream.end();
-  await until(() => ropia.status.stopped, 'the SDK to stop');
+  await until(() => ropia.status.gaveUp, 'the SDK to stop');
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(server.streams.length, 1);
   assert.equal(ropia.status.lastError?.code, 'CREDENTIAL_REVOKED');
   assert.equal(ropia.status.connected, false);
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
 });
 
 test('follows the credential to another environment', async () => {
@@ -195,17 +195,17 @@ test('follows the credential to another environment', async () => {
   const second = await server.stream(2);
   assert.equal(second.request.headers['last-event-id'], undefined);
   await until(() => ropia.status.version === 2, 'the other environment');
-  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(ropia.isOn('checkout'), false);
 });
 
 test('a refused credential stops the SDK without throwing', async () => {
   server.onStream = (_, response) => FakeRopia.refuse(response, 401, 'UNAUTHENTICATED');
   const ropia = client();
   assert.equal(await ropia.connect(), false);
-  assert.equal(ropia.status.stopped, true);
+  assert.equal(ropia.status.gaveUp, true);
   assert.equal(ropia.status.lastError?.fatal, true);
   assert.equal(server.streams.length, 1);
-  assert.equal(ropia.flag('checkout', {}, true), true);
+  assert.equal(ropia.isOn('checkout', {}, true), true);
 });
 
 test('connect resolves false when Ropia is unreachable and the SDK keeps trying', async () => {
@@ -219,14 +219,14 @@ test('connect resolves false when Ropia is unreachable and the SDK keeps trying'
   assert.equal(await ropia.connect(), false);
   assert.equal(ropia.status.lastError?.code, 'NETWORK');
   reachable = true;
-  await until(() => ropia.flag('checkout'), 'the first ruleset');
+  await until(() => ropia.isOn('checkout'), 'the first ruleset');
 });
 
 test('falls back to the plain fetch while streams keep failing', async () => {
   server.onStream = (_, response) => void response.destroy();
   server.onFetch = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json', ETag: '"6"' }).end(seal(6, { flags: [flag('checkout', true)] }));
   const ropia = client();
-  await until(() => { void ropia.connect(); return ropia.flag('checkout'); }, 'the fetched ruleset');
+  await until(() => { void ropia.connect(); return ropia.isOn('checkout'); }, 'the fetched ruleset');
   assert.ok(server.streams.length >= 3);
   assert.equal(ropia.status.connected, false);
 });
@@ -250,14 +250,14 @@ test('polls with the held version when streaming is off', async () => {
     if (request.headers['if-none-match'] === `"${version}"`) return void response.writeHead(304, { ETag: `"${version}"` }).end();
     response.writeHead(200, { 'Content-Type': 'application/json', ETag: `"${version}"` }).end(seal(version, { flags: [flag('checkout', version > 1)] }));
   };
-  const ropia = client({ stream: false, pollIntervalMs: 10 });
+  const ropia = client({ updates: 'poll', pollIntervalMs: 10 });
   assert.equal(await ropia.connect(), true);
-  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(ropia.isOn('checkout'), false);
   await until(() => server.fetches.length >= 3, 'polls');
   assert.equal(server.fetches[1]!.headers['if-none-match'], '"1"');
   assert.equal(server.fetches[0]!.headers['x-ropia-sdk'], 'node/' + SDK_VERSION);
   version = 2;
-  await until(() => ropia.flag('checkout'), 'version 2');
+  await until(() => ropia.isOn('checkout'), 'version 2');
   assert.equal(server.streams.length, 0);
 });
 
@@ -269,10 +269,10 @@ test('reports maintenance with what to answer', async () => {
   };
   const ropia = client();
   await ropia.connect();
-  assert.deepEqual(ropia.maintenance(), { active: true, message: 'Back soon', httpResponse: '503 Service Unavailable', retryAfterSeconds: 120 });
+  assert.deepEqual(ropia.maintenance(), { refuseRequests: true, message: 'Back soon', httpResponse: '503 Service Unavailable', retryAfterSeconds: 120 });
   (await server.stream(1)).send('ruleset', seal(2, { maintenanceMode: { ...maintenanceMode, autoDisableAt: '2020-01-01T00:00:00.000Z' } }), 2);
   await until(() => ropia.status.version === 2, 'version 2');
-  assert.equal(ropia.maintenance().active, false);
+  assert.equal(ropia.maintenance().refuseRequests, false);
 });
 
 test('close ends the connection and is safe to repeat', async () => {
@@ -285,15 +285,15 @@ test('close ends the connection and is safe to repeat', async () => {
   await ropia.close();
   await ropia.close();
   assert.deepEqual([ropia.status.closed, ropia.status.connected], [true, false]);
-  assert.equal(ropia.flag('checkout'), true);
-  assert.equal(await new Ropia({ baseUrl, clientId: 'a', clientSecret: 'b', runtime: { service: 's' } }).close(), undefined);
+  assert.equal(ropia.isOn('checkout'), true);
+  assert.equal(await new Ropia({ baseUrl, clientId: 'a', clientSecret: 'b', app: { name: 's' } }).close(), undefined);
 });
 
 test('refuses a configuration that cannot work', () => {
-  const base = { baseUrl, clientId: 'a', clientSecret: 'b', runtime: { service: 'checkout-api' } };
+  const base = { baseUrl, clientId: 'a', clientSecret: 'b', app: { name: 'checkout-api' } };
   assert.throws(() => new Ropia({ ...base, clientSecret: '' }), TypeError);
-  assert.throws(() => new Ropia({ ...base, runtime: { service: 'checkout api' } }), TypeError);
-  assert.throws(() => new Ropia({ ...base, runtime: { service: 's', id: 'héllo' } }), TypeError);
+  assert.throws(() => new Ropia({ ...base, app: { name: 'checkout api' } }), TypeError);
+  assert.throws(() => new Ropia({ ...base, app: { name: 's', instanceId: 'héllo' } }), TypeError);
   assert.throws(() => new Ropia({ ...base, baseUrl: 'http://ropia.example.com' }), /https/);
   assert.throws(() => new Ropia({ ...base, baseUrl: 'https://user:pass@ropia.example.com' }), TypeError);
   assert.throws(() => new Ropia({ ...base, retryBaseMs: 10, retryMaxMs: 5 }), TypeError);
@@ -309,9 +309,9 @@ test('reports what it evaluated when it closes, and nothing about who', async ()
   };
   const ropia = client();
   await ropia.connect();
-  for (let i = 0; i < 3; i++) ropia.flag('checkout', { userId: 'usr_secret', user: { plan: 'pro' }, beta: true });
-  ropia.flag('checkout', { userId: 'usr_other', user: { plan: 'free' }, seats: 4 });
-  ropia.flagDetail('missing', undefined, true);
+  for (let i = 0; i < 3; i++) ropia.isOn('checkout', { userId: 'usr_secret', user: { plan: 'pro' }, beta: true });
+  ropia.isOn('checkout', { userId: 'usr_other', user: { plan: 'free' }, seats: 4 });
+  ropia.isOnDetail('missing', undefined, true);
   await ropia.close();
 
   assert.equal(server.batches.length, 1);
@@ -349,10 +349,10 @@ test('sends a refused batch again under the same id', async () => {
   };
   const ropia = client();
   await ropia.connect();
-  ropia.flag('checkout');
+  ropia.isOn('checkout');
   server.telemetryStatus = 503;
   await ropia.flush();
-  ropia.flag('checkout');
+  ropia.isOn('checkout');
   server.telemetryStatus = 202;
   await ropia.close();
   assert.equal(server.batches.length, 3);
@@ -369,9 +369,9 @@ test('reports nothing when telemetry is off or nothing was evaluated', async () 
   const quiet = client();
   await quiet.connect();
   await quiet.close();
-  const off = client({ telemetry: false });
+  const off = client({ reportUsage: false });
   await off.connect();
-  off.flag('checkout');
+  off.isOn('checkout');
   await off.close();
   assert.equal(server.batches.length, 0);
 });
@@ -383,9 +383,9 @@ test('reports experiment exposures only when asked to', async () => {
     stream.send('ruleset', seal(1, { flags: [{ ...(flag('onboarding', true) as object), experiment }, flag('plain', true)] }), 1);
   };
   const evaluate = (ropia: Ropia): string[] => {
-    const variants = ['usr_1', 'usr_2', 'usr_1', 42].map(userId => ropia.flagDetail('onboarding', { userId }).variantId!);
-    ropia.flag('onboarding', {});
-    ropia.flag('plain', { userId: 'usr_3' });
+    const variants = ['usr_1', 'usr_2', 'usr_1', 42].map(userId => ropia.isOnDetail('onboarding', { userId }).variantId!);
+    ropia.isOn('onboarding', {});
+    ropia.isOn('plain', { userId: 'usr_3' });
     return variants;
   };
 
@@ -396,7 +396,7 @@ test('reports experiment exposures only when asked to', async () => {
   assert.equal(server.batches[0]!.batch.exposures, undefined);
   assert.ok(!JSON.stringify(server.batches[0]!.batch).includes('usr_'));
 
-  const reporting = client({ exposures: true });
+  const reporting = client({ recordExperimentAssignments: true });
   await reporting.connect();
   const variants = evaluate(reporting);
   await reporting.close();
@@ -430,9 +430,9 @@ test('applies patches to the ruleset it holds', async () => {
 
   stream.send('ruleset-patch', patch(4, { flags: { remove: ['search'], set: [flag('checkout', true), flag('banner', true)] } }), 4);
   await until(() => ropia.status.version === 4, 'the first patch');
-  assert.equal(ropia.flag('checkout'), true);
-  assert.equal(ropia.flag('banner'), true);
-  assert.deepEqual(ropia.flagDetail('search'), { value: false, reason: 'NOT_FOUND' });
+  assert.equal(ropia.isOn('checkout'), true);
+  assert.equal(ropia.isOn('banner'), true);
+  assert.deepEqual(ropia.isOnDetail('search'), { value: false, reason: 'NOT_FOUND' });
   assert.equal(ropia.isKilled('payments'), false);
   assert.equal(ropia.status.publishedAt, '2026-11-04T10:05:00.000Z');
 
@@ -442,14 +442,14 @@ test('applies patches to the ruleset it holds', async () => {
   }), 5);
   await until(() => ropia.status.version === 5, 'the second patch');
   assert.equal(ropia.isKilled('payments'), true);
-  assert.equal(ropia.flag('checkout'), true);
-  assert.deepEqual(ropia.maintenance(), { active: true, message: 'Back soon.', httpResponse: '503 Service Unavailable', retryAfterSeconds: 60 });
+  assert.equal(ropia.isOn('checkout'), true);
+  assert.deepEqual(ropia.maintenance(), { refuseRequests: true, message: 'Back soon.', httpResponse: '503 Service Unavailable', retryAfterSeconds: 60 });
 
   // One it already holds changes nothing.
   stream.send('ruleset-patch', patch(5, { flags: { remove: ['checkout'], set: [] } }), 5);
   stream.send('heartbeat', '{"version":5}');
   await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
   assert.deepEqual(updates, [3, 4, 5]);
   assert.equal(server.streams.length, 1);
 });
@@ -467,7 +467,7 @@ test('starts again from the document when a patch does not fit the version held'
   const ropia = client();
   await ropia.connect();
   await until(() => ropia.status.version === 6, 'the document after the patch that did not fit');
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
   assert.equal((await server.stream(2)).request.headers['last-event-id'], undefined);
 });
 
@@ -480,7 +480,7 @@ test('downloads an announced ruleset from where it is published, without its cre
   const ropia = client();
   assert.equal(await ropia.connect(), true);
   assert.equal(ropia.status.version, 4);
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
   assert.equal(server.downloads.length, 1);
   assert.equal(server.downloads[0]!.headers.authorization, undefined);
   assert.equal(server.downloads[0]!.headers['x-ropia-runtime-id'], undefined);
@@ -490,7 +490,7 @@ test('downloads an announced ruleset from where it is published, without its cre
   server.onFetch = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(seal(5, { flags: [flag('checkout', false)] }));
   (await server.stream(1)).send('ruleset-available', JSON.stringify({ url: baseUrl + '/cdn/tok/5.json', version: 5 }), 5);
   await until(() => ropia.status.version === 5, 'the fetch after a failed download');
-  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(ropia.isOn('checkout'), false);
   assert.equal(server.fetches.length, 1);
   assert.ok(server.fetches[0]!.headers.authorization);
 });
@@ -500,14 +500,14 @@ test('a polling client asks Ropia once and then reads what is published', async 
   server.published.set('tok/4.json', seal(4, { flags: [flag('checkout', true)] }));
   server.onDelivery = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' })
     .end(JSON.stringify({ version: 4, documentUrl: baseUrl + '/cdn/tok/4.json', pointerUrl: baseUrl + '/cdn/tok/current.json', pointerMaxAgeSeconds: 10 }));
-  const ropia = client({ stream: false, pollIntervalMs: 10 });
+  const ropia = client({ updates: 'poll', pollIntervalMs: 10 });
   assert.equal(await ropia.connect(), true);
-  assert.equal(ropia.flag('checkout'), true);
+  assert.equal(ropia.isOn('checkout'), true);
 
   server.published.set('tok/5.json', seal(5, { flags: [flag('checkout', false)] }));
   server.published.set('tok/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:05:00.000Z', url: baseUrl + '/cdn/tok/5.json', version: 5 }));
   await until(() => ropia.status.version === 5, 'the next published version');
-  assert.equal(ropia.flag('checkout'), false);
+  assert.equal(ropia.isOn('checkout'), false);
   assert.equal(server.deliveries.length, 1);
   assert.equal(server.fetches.length, 0);
   assert.equal(server.streams.length, 0);
