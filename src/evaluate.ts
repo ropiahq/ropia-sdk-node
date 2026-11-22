@@ -514,10 +514,11 @@ export class Evaluator {
   }
 
   /** Whether the guarded path may run. A switch that is not in the document is on. */
+  /** Whether the guarded path is blocked: true while the switch is triggered. */
   killSwitch(key: string): Result {
     const state = this.killSwitches.get(key);
-    if (state === undefined) return { value: true, reason: 'NOT_FOUND' };
-    return { value: state !== 'triggered', reason: 'KILL_SWITCH' };
+    if (state === undefined) return { value: false, reason: 'NOT_FOUND' };
+    return { value: state === 'triggered', reason: 'KILL_SWITCH' };
   }
 
   /**
