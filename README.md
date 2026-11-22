@@ -7,6 +7,9 @@ it received, or on the fallbacks in its own code.
 
 Private and unpublished. No runtime dependencies. Node 22 or later.
 
+Its public API follows `ropia-be/docs/SDK_API.md`, the standard every Ropia
+SDK is held to. Read that before changing a name here.
+
 ## Use
 
 Create one client when the application starts.
@@ -18,7 +21,7 @@ export const ropia = new Ropia({
   baseUrl: process.env.ROPIA_URL!,
   clientId: process.env.ROPIA_CLIENT_ID!,
   clientSecret: process.env.ROPIA_CLIENT_SECRET!,
-  runtime: { service: 'checkout-api', region: process.env.AWS_REGION },
+  app: { name: 'checkout-api', region: process.env.AWS_REGION },
 });
 
 await ropia.connect();
@@ -35,18 +38,18 @@ Then ask wherever the application makes a decision:
 ```ts
 const context = { userId: user.id, targetId: account.id, plan: account.plan, country: 'DE' };
 
-if (ropia.flag('new-checkout', context)) {
+if (ropia.isOn('new-checkout', context)) {
   // new path
 }
 
-const limit = ropia.config('upload-limit-mb', context, 25);
+const limit = ropia.config('upload-limit-mb', 25, context);
 
-if (!ropia.entitlement('sso', context)) return forbidden();
+if (!ropia.isAllowed('sso', context)) return forbidden();
 
 if (ropia.isKilled('payments-provider-b')) return useProviderA();
 
 const maintenance = ropia.maintenance();
-if (maintenance.active) {
+if (maintenance.refuseRequests) {
   return new Response(maintenance.message, { status: 503, headers: { 'Retry-After': String(maintenance.retryAfterSeconds) } });
 }
 ```
@@ -58,16 +61,16 @@ keeps the process alive until then.
 
 | Call | Returns | While unknown |
 | --- | --- | --- |
-| `flag(key, context?, fallback = false)` | `boolean` | `fallback` |
-| `config(key, context, fallback)` | the config's value | `fallback` |
-| `entitlement(key, context?)` | `boolean` | `false` |
-| `isKilled(key)` | `true` while the switch is triggered | `false`: the path runs |
-| `maintenance()` | `{ active, message, httpResponse, retryAfterSeconds }` | not active |
+| `isOn(key, context?, whenUnknown = false)` | `boolean` | `whenUnknown` |
+| `config(key, whenUnknown, context?)` | the config's value | `whenUnknown` |
+| `isAllowed(key, context?)` | `boolean` | `false` |
+| `isKilled(key)` | `true` while the switch is triggered | `false`: the path is not blocked |
+| `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse |
 
 "Unknown" means no ruleset has arrived yet, or the key is not in it. A fallback
 is never used for a key the ruleset knows.
 
-`flagDetail`, `configDetail` and `entitlementDetail` take the same arguments
+`isOnDetail`, `configDetail` and `isAllowedDetail` take the same arguments
 and also return the `reason`, and for flags the `ruleId` and `variantId` that
 decided it.
 
@@ -114,7 +117,7 @@ A flag that needs an id the context does not carry is off, with the reason
 - Maintenance mode with an auto-disable time ends on the SDK's own clock, so a
   process that lost its connection does not stay in maintenance.
 - A credential that is refused, revoked, rotated or expired stops the SDK:
-  `status.stopped` is `true` and it keeps evaluating the last ruleset. Give the
+  `status.gaveUp` is `true` and it keeps evaluating the last ruleset. Give the
   process a valid credential and restart it.
 
 Every ruleset is checked against its checksum and schema version before it
@@ -130,7 +133,7 @@ without sending its credential; if that fails it fetches from Ropia itself.
 A kill switch or maintenance mode always arrives at once. Other changes arrive
 at once on plans with instant updates, and within about 30 seconds otherwise.
 
-With `stream: false` the SDK asks Ropia once where rulesets are published and
+With `updates: 'poll'` the SDK asks Ropia once where rulesets are published and
 then polls that address. Nothing reaches such a process between polls,
 including a kill switch.
 
@@ -141,7 +144,7 @@ credential the relay uses.
 ## Watching it
 
 ```ts
-ropia.status; // { connected, stopped, closed, version, publishedAt, lastError }
+ropia.status; // { connected, gaveUp, closed, version, publishedAt, lastError }
 
 const stop = ropia.on('update', ({ version }) => log.info({ version }, 'ruleset'));
 ropia.on('error', error => log.warn({ code: error.code }, error.message));
@@ -161,7 +164,7 @@ the console can show evaluation counts, latency and when a flag was last used:
 
 By default it never sends a context value, a user id or a target id.
 
-Experiments are the exception you can choose. With `exposures: true` the SDK
+Experiments are the exception you can choose. With `recordExperimentAssignments: true` the SDK
 also reports which subject received which variant, so the console can show and
 export an experiment's exposures. That sends the `userId`, `sessionId` or
 `targetId` the experiment assigns by, for flags running an experiment only.
@@ -171,7 +174,7 @@ the experiment ends. A batch that cannot be delivered is sent again
 for up to 24 hours; reporting never delays or fails an evaluation.
 
 `await ropia.flush()` reports at once, for a process about to be frozen.
-`telemetry: false` turns reporting off.
+`reportUsage: false` turns reporting off.
 
 ## Options
 
@@ -179,17 +182,17 @@ for up to 24 hours; reporting never delays or fails an evaluation.
 | --- | --- | --- |
 | `baseUrl` | required | `https`. Plain `http` is accepted for this machine only, or with `allowInsecureHttp`. |
 | `clientId`, `clientSecret` | required | |
-| `runtime.service` | required | The application's name, as the console shows it. `A-Z a-z 0-9 . _ -`, up to 100. |
-| `runtime.id` | host name and process id | Identifies this process. |
-| `runtime.region`, `runtime.name` | | Shown in the console. |
+| `app.name` | required | Your application's name, as the console shows it. `A-Z a-z 0-9 . _ -`, up to 100. |
+| `app.instanceId` | host name and process id | Identifies this one running copy. |
+| `app.region`, `app.instanceName` | | Shown in the console. |
 | `environment` | | The environment's slug or key. A credential for another environment is then refused. |
-| `stream` | `true` | `false` asks every `pollIntervalMs` instead of holding a stream. For a process that cannot hold a connection: a kill switch then arrives with the next poll, not at once. |
+| `updates` | `'stream'` | `'poll'` asks every `pollIntervalMs` instead of holding a stream. For a process that cannot hold a connection: a kill switch then arrives with the next poll, not at once. |
 | `pollIntervalMs` | `30000` | |
 | `connectTimeoutMs` | `5000` | How long `connect()` waits. |
 | `idleTimeoutMs` | `45000` | A stream silent this long is reopened. The server writes every 15 seconds. |
 | `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | Back-off bounds. |
-| `telemetry` | `true` | Report evaluation counts. See above. |
-| `exposures` | `false` | Report experiment exposures, which carry end-user ids. See above. |
+| `reportUsage` | `true` | Report evaluation counts. See above. |
+| `recordExperimentAssignments` | `false` | Report which subject got which variant, which carries end-user ids. See above. |
 
 ## Not built yet
 
