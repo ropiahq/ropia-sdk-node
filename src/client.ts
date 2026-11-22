@@ -12,14 +12,14 @@ export interface RopiaOptions {
   baseUrl: string;
   clientId: string;
   clientSecret: string;
-  runtime: {
-    /** The application's name: 1–100 of `A-Z a-z 0-9 . _ -`. */
-    service: string;
-    /** Identifies this process. Defaults to the host name and process id. */
-    id?: string;
+  app: {
+    /** Your application's name: 1–100 of `A-Z a-z 0-9 . _ -`. */
+    name: string;
+    /** Identifies this one running copy. Defaults to the host name and process id. */
+    instanceId?: string;
+    /** Shown in the console instead of instanceId. */
+    instanceName?: string;
     region?: string;
-    /** Shown in the console instead of the id. */
-    name?: string;
   };
   /**
    * The slug or key of the environment this process is meant to run against.
@@ -33,7 +33,7 @@ export interface RopiaOptions {
    * once; without one they arrive with the next poll. Turn it off only where
    * a connection cannot be held, such as a function that runs per request.
    */
-  stream?: boolean;
+  updates?: 'poll' | 'stream';
   /** How often to ask when `stream` is false. Default 30 s. */
   pollIntervalMs?: number;
   /** How long `connect()` waits for the first ruleset. Default 5 s. */
@@ -49,14 +49,14 @@ export interface RopiaOptions {
    * counts, latency and the names of context attributes are sent: never a
    * context value, user id or target id.
    */
-  telemetry?: boolean;
+  reportUsage?: boolean;
   /**
    * Also report which subject received which variant of an experiment, so
    * the console can show and export exposures. Off by default: it sends the
    * `userId`, `sessionId` or `targetId` the experiment assigns by, which
    * identifies your end users. Turn it on only if you may share those ids.
    */
-  exposures?: boolean;
+  recordExperimentAssignments?: boolean;
   /** Send the credential over plain HTTP to a host that is not this machine. */
   allowInsecureHttp?: boolean;
 }
@@ -64,8 +64,8 @@ export interface RopiaOptions {
 export interface RopiaStatus {
   /** Whether the last contact with Ropia succeeded. Evaluation does not depend on it. */
   connected: boolean;
-  /** True once the SDK has given up: the credential or the configuration must change. */
-  stopped: boolean;
+  /** True once the SDK has given up: the credential or an option must change. */
+  gaveUp: boolean;
   closed: boolean;
   /** The ruleset version evaluations are answered from, or null before the first one. */
   version: number | null;
@@ -74,8 +74,8 @@ export interface RopiaStatus {
 }
 
 export interface Maintenance {
-  /** Whether requests should be refused. */
-  active: boolean;
+  /** True when your app should refuse requests. */
+  refuseRequests: boolean;
   message: string;
   httpResponse: string;
   retryAfterSeconds: number;
@@ -106,7 +106,7 @@ export class RopiaError extends Error {
 const SERVICE = /^[A-Za-z0-9._-]{1,100}$/;
 const REGION = /^[A-Za-z0-9._-]{0,64}$/;
 const PRINTABLE = /^[\x20-\x7e]+$/;
-const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ active: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
+const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 const FETCH_TIMEOUT_MS = 15_000;
 /** The first report comes early, so a new integration shows in the console within a minute or so. */
 const FIRST_REPORT_MS = 60_000;
@@ -171,7 +171,7 @@ export class Ropia {
   #resume = true;
 
   #recorder: Recorder | null = null;
-  readonly #exposures: boolean;
+  readonly #recordAssignments: boolean;
   #pending: { batch: Batch; at: number }[] = [];
   #reporting: Promise<void> | undefined;
   #reporter: NodeJS.Timeout | undefined;
@@ -196,7 +196,7 @@ export class Ropia {
   #startup: Promise<boolean> | undefined;
   #settle: (ready: boolean) => void = () => {};
   #connected = false;
-  #stopped = false;
+  #gaveUp = false;
   #closed = false;
   #lastError: RopiaError | null = null;
   readonly #listeners: { [E in keyof RopiaEvents]: Set<(payload: RopiaEvents[E]) => void> } = {
@@ -205,7 +205,7 @@ export class Ropia {
   };
 
   constructor(options: RopiaOptions) {
-    const { clientId, clientSecret, runtime } = options;
+    const { app, clientId, clientSecret } = options;
     if (typeof clientId !== 'string' || clientId === '' || typeof clientSecret !== 'string' || clientSecret === '') {
       throw new TypeError('clientId and clientSecret are required.');
     }
@@ -222,19 +222,19 @@ export class Ropia {
     this.#deliveryUrl = root + '/v1/sdk/delivery';
     this.#insecure = options.allowInsecureHttp === true;
     this.#telemetryUrl = root + '/v1/sdk/telemetry';
-    if (options.telemetry !== false) this.#recorder = new Recorder(Date.now());
-    this.#exposures = options.exposures === true;
+    if (options.reportUsage !== false) this.#recorder = new Recorder(Date.now());
+    this.#recordAssignments = options.recordExperimentAssignments === true;
 
-    if (typeof runtime?.service !== 'string' || !SERVICE.test(runtime.service)) {
-      throw new TypeError('runtime.service must be 1–100 characters of A-Z a-z 0-9 . _ -');
+    if (typeof app?.name !== 'string' || !SERVICE.test(app.name)) {
+      throw new TypeError('app.name must be 1–100 characters of A-Z a-z 0-9 . _ -');
     }
-    const id = runtime.id ?? `${hostname()}:${process.pid}`.replace(/[^\x20-\x7e]/g, '_').slice(0, 200);
-    if (!PRINTABLE.test(id) || id.length > 200) throw new TypeError('runtime.id must be 1–200 printable ASCII characters.');
-    if (runtime.region !== undefined && !REGION.test(runtime.region)) {
-      throw new TypeError('runtime.region must be at most 64 characters of A-Z a-z 0-9 . _ -');
+    const id = app.instanceId ?? `${hostname()}:${process.pid}`.replace(/[^\x20-\x7e]/g, '_').slice(0, 200);
+    if (!PRINTABLE.test(id) || id.length > 200) throw new TypeError('app.instanceId must be 1–200 printable ASCII characters.');
+    if (app.region !== undefined && !REGION.test(app.region)) {
+      throw new TypeError('app.region must be at most 64 characters of A-Z a-z 0-9 . _ -');
     }
-    if (runtime.name !== undefined && (!PRINTABLE.test(runtime.name) || runtime.name.length > 100)) {
-      throw new TypeError('runtime.name must be 1–100 printable ASCII characters.');
+    if (app.instanceName !== undefined && (!PRINTABLE.test(app.instanceName) || app.instanceName.length > 100)) {
+      throw new TypeError('app.instanceName must be 1–100 printable ASCII characters.');
     }
     if (options.environment !== undefined && !PRINTABLE.test(options.environment)) {
       throw new TypeError('environment must be printable ASCII.');
@@ -242,16 +242,16 @@ export class Ropia {
     this.#headers = {
       Authorization: 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64'),
       'X-Ropia-Sdk': 'node/' + SDK_VERSION,
-      'X-Ropia-Runtime-Service': runtime.service,
+      'X-Ropia-Runtime-Service': app.name,
       'X-Ropia-Runtime-Id': id,
       'X-Ropia-Runtime-Started-At': new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
       'X-Ropia-Capabilities': 'maintenance-mode, notices, patches',
     };
-    if (runtime.region) this.#headers['X-Ropia-Runtime-Region'] = runtime.region;
-    if (runtime.name) this.#headers['X-Ropia-Runtime-Name'] = runtime.name;
+    if (app.region) this.#headers['X-Ropia-Runtime-Region'] = app.region;
+    if (app.instanceName) this.#headers['X-Ropia-Runtime-Name'] = app.instanceName;
     if (options.environment) this.#headers['X-Ropia-Environment'] = options.environment;
 
-    this.#stream = options.stream !== false;
+    this.#stream = options.updates !== 'poll';
     this.#pollInterval = duration(options.pollIntervalMs, 30_000, 'pollIntervalMs');
     this.#connectTimeout = duration(options.connectTimeoutMs, 5_000, 'connectTimeoutMs');
     this.#idleTimeout = duration(options.idleTimeoutMs, 45_000, 'idleTimeoutMs');
@@ -292,17 +292,17 @@ export class Ropia {
   }
 
   /** `fallback` is returned only while the flag is unknown: before the first ruleset, or when the key is not in it. */
-  flag(key: string, context?: Context, fallback = false): boolean {
-    return this.flagDetail(key, context, fallback).value;
+  isOn(key: string, context?: Context, whenUnknown = false): boolean {
+    return this.isOnDetail(key, context, whenUnknown).value;
   }
 
-  flagDetail(key: string, context?: Context, fallback = false): FlagResult {
+  isOnDetail(key: string, context?: Context, whenUnknown = false): FlagResult {
     const recorder = this.#recorder;
-    if (recorder === null) return this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+    if (recorder === null) return this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
     const started = performance.now();
-    const result: FlagResult = this.#evaluator?.flag(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+    const result: FlagResult = this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
     recorder.record(key, result, (performance.now() - started) * 1000, context);
-    if (this.#exposures && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
+    if (this.#recordAssignments && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
       const exposure = this.#evaluator?.exposure(key, context);
       if (exposure !== undefined) recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now());
     }
@@ -311,29 +311,29 @@ export class Ropia {
   }
 
   /** The value is shared and frozen; copy it before changing it. */
-  config<T>(key: string, context: Context | undefined, fallback: T): T {
+  config<T>(key: string, whenUnknown: T, context?: Context): T {
     const evaluator = this.#evaluator;
-    return evaluator === null ? fallback : evaluator.config(key, context, fallback).value;
+    return evaluator === null ? whenUnknown : evaluator.config(key, context, whenUnknown).value;
   }
 
-  configDetail<T>(key: string, context: Context | undefined, fallback: T): ConfigResult<T> {
-    return this.#evaluator?.config(key, context, fallback) ?? { value: fallback, reason: 'NOT_FOUND' };
+  configDetail<T>(key: string, whenUnknown: T, context?: Context): ConfigResult<T> {
+    return this.#evaluator?.config(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
   }
 
   /** Denied while unknown. */
-  entitlement(key: string, context?: Context): boolean {
+  isAllowed(key: string, context?: Context): boolean {
     const evaluator = this.#evaluator;
     return evaluator !== null && evaluator.entitlement(key, context).value;
   }
 
-  entitlementDetail(key: string, context?: Context): Result {
+  isAllowedDetail(key: string, context?: Context): Result {
     return this.#evaluator?.entitlement(key, context) ?? { value: false, reason: 'NOT_FOUND' };
   }
 
   /** True only while the kill switch is known and triggered: an unknown switch lets the path run. */
   isKilled(key: string): boolean {
     const evaluator = this.#evaluator;
-    return evaluator !== null && !evaluator.killSwitch(key).value;
+    return evaluator !== null && evaluator.killSwitch(key).value;
   }
 
   /** Whether requests should be refused now, and what to answer them with. */
@@ -346,7 +346,7 @@ export class Ropia {
     const document = this.#evaluator?.document;
     return {
       connected: this.#connected,
-      stopped: this.#stopped,
+      gaveUp: this.#gaveUp,
       closed: this.#closed,
       version: document?.version ?? null,
       publishedAt: document?.publishedAt ?? null,
@@ -375,7 +375,7 @@ export class Ropia {
     this.#connected = false;
     clearInterval(this.#reporter);
     // The last counts are sent before the connection is torn down.
-    if (this.#startup !== undefined && !this.#stopped) await this.#report(2_000);
+    if (this.#startup !== undefined && !this.#gaveUp) await this.#report(2_000);
     this.#recorder = null;
     this.#lifetime.abort();
     this.#settle(false);
@@ -404,7 +404,7 @@ export class Ropia {
     while (this.#pending.length > MAX_PENDING || (this.#pending.length > 0 && now - this.#pending[0]!.at > PENDING_FOR_MS)) {
       this.#pending.shift();
     }
-    while (this.#pending.length > 0 && !this.#stopped) {
+    while (this.#pending.length > 0 && !this.#gaveUp) {
       const body = JSON.stringify(this.#pending[0]!.batch);
       const headers: Record<string, string> = { ...this.#headers, 'Content-Type': 'application/json' };
       let payload: string | Uint8Array = body;
@@ -455,7 +455,7 @@ export class Ropia {
         this.#lastError = error;
         this.#emit('error', error);
         if (error.fatal) {
-          this.#stopped = true;
+          this.#gaveUp = true;
           this.#recorder = null;
           clearInterval(this.#reporter);
           this.#settle(false);
@@ -501,7 +501,7 @@ export class Ropia {
     this.#version = document.version;
     const { config } = document.maintenanceMode;
     this.#maintenance = Object.freeze({
-      active: true,
+      refuseRequests: true,
       message: config.maintenanceMessage,
       httpResponse: config.httpResponse,
       retryAfterSeconds: config.retryAfterSeconds,
