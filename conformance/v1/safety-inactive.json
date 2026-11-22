@@ -1,5 +1,5 @@
 {
-  "description": "Kill switches, and maintenance mode while inactive. value is whether the guarded path may run (kill switch) or whether requests are refused (maintenance).",
+  "description": "Kill switches, and maintenance mode while inactive. value is whether the guarded path is blocked (kill switch) or whether requests are refused (maintenance).",
   "document": {
     "configs": [],
     "entitlements": [],
@@ -35,11 +35,11 @@
   },
   "cases": [
     {
-      "name": "a ready kill switch lets the path run",
+      "name": "a ready kill switch does not block the path",
       "call": "killSwitch",
       "key": "ks_payments",
       "expect": {
-        "value": true,
+        "value": false,
         "reason": "KILL_SWITCH"
       }
     },
@@ -48,16 +48,16 @@
       "call": "killSwitch",
       "key": "ks_transaction_submission",
       "expect": {
-        "value": false,
+        "value": true,
         "reason": "KILL_SWITCH"
       }
     },
     {
-      "name": "a kill switch that is not in the document lets the path run",
+      "name": "a kill switch that is not in the document does not block the path",
       "call": "killSwitch",
       "key": "ks_ghost",
       "expect": {
-        "value": true,
+        "value": false,
         "reason": "NOT_FOUND"
       }
     },
