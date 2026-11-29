@@ -44,7 +44,8 @@ npm run e2e
 Needs Docker, Go, and a `ropia-be` checkout beside this one, or `ROPIA_BE_DIR`.
 
 It builds the backend and runs it against the development stack on a database
-of its own (`ropia_e2e`, recreated each run). It then creates a workspace, a
+of its own: `ropia_e2e`, dropped and recreated on every run. No other database
+is touched. It then creates a workspace, a
 flag and a credential through the console API, and checks that this SDK
 follows a flag change, a backend restart, a refused secret and a credential
 that was turned off. It also checks that the console sees this process in SDK
