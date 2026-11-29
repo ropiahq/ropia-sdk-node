@@ -7,11 +7,16 @@ export class RopiaError extends Error {
   override name = 'RopiaError';
   /** The server's error code, or one of NETWORK, STREAM_IDLE, STREAM_CLOSED, PROTOCOL, RULESET_REJECTED, CREDENTIAL_REVOKED. */
   readonly code: string;
+  /** The HTTP status Ropia answered with, when the error came from a reply. */
   readonly status: number | undefined;
   /** True when retrying cannot succeed until the credential or the configuration changes. */
   readonly fatal: boolean;
   /** @internal */ retryAfterMs: number | undefined;
 
+  /**
+   * Builds an error. `fatal` defaults to false, so an error is worth retrying
+   * unless the caller says it is not.
+   */
   constructor(code: string, message: string, options: { status?: number; fatal?: boolean; cause?: unknown } = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.code = code;
