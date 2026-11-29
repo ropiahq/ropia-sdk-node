@@ -8,8 +8,11 @@ import { Recorder, type Batch } from './telemetry.ts';
 import { SDK_VERSION } from './version.ts';
 
 export interface RopiaOptions {
-  /** Where Ropia is served, for example `https://ropia.example.com`. */
-  baseUrl: string;
+  /**
+   * Where Ropia is. Defaults to `https://api.ropia.co`. Pass it only to reach
+   * a relay running inside your network, or a Ropia you host yourself.
+   */
+  baseUrl?: string;
   clientId: string;
   clientSecret: string;
   app: {
@@ -102,6 +105,11 @@ export class RopiaError extends Error {
     this.fatal = options.fatal === true;
   }
 }
+
+// Where Ropia is, unless the caller names somewhere else. No SDK hardcodes
+// any other address: where rulesets are downloaded from is whatever
+// /v1/sdk/delivery answers, so the CDN can move without an SDK release.
+const ROPIA_API = 'https://api.ropia.co';
 
 const SERVICE = /^[A-Za-z0-9._-]{1,100}$/;
 const REGION = /^[A-Za-z0-9._-]{0,64}$/;
@@ -209,7 +217,7 @@ export class Ropia {
     if (typeof clientId !== 'string' || clientId === '' || typeof clientSecret !== 'string' || clientSecret === '') {
       throw new TypeError('clientId and clientSecret are required.');
     }
-    const base = new URL(options.baseUrl);
+    const base = new URL(options.baseUrl ?? ROPIA_API);
     if (base.username !== '' || base.password !== '' || base.search !== '' || base.hash !== '') {
       throw new TypeError('baseUrl must not carry credentials, a query or a fragment.');
     }
