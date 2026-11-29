@@ -3,24 +3,38 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import type { RulesetDocument } from '../src/document.ts';
-import { Evaluator, point, type Context } from '../src/evaluate.ts';
+import { Evaluator, point } from '../src/evaluate.ts';
+import type { Context } from '../src/types.ts';
 
-interface Case {
+/** What every case carries, whichever call it exercises. */
+interface Shared {
   name: string;
-  call: 'flag' | 'config' | 'entitlement' | 'killSwitch' | 'maintenance' | 'point';
   key: string;
   context?: Context;
-  default?: unknown;
-  now?: string;
-  namespace?: string;
-  salt?: string;
-  unit?: string;
   expect: { value?: unknown; reason?: string; ruleId?: string; variantId?: string; point?: number };
 }
+
+/**
+ * One case from the suite. The fields a case carries depend on the call it
+ * makes, so each call names its own: a maintenance case always has a `now`,
+ * and only a point case has a namespace, salt and unit.
+ */
+type Case =
+  | (Shared & { call: 'flag' | 'config'; default?: unknown })
+  | (Shared & { call: 'entitlement' | 'killSwitch' })
+  | (Shared & { call: 'maintenance'; now: string })
+  | (Shared & { call: 'point'; namespace: string; salt: string; unit: string });
 
 const dir = resolve(import.meta.dirname, '../conformance/v1');
 const files = readdirSync(dir).filter(name => name.endsWith('.json')).sort();
 
+/**
+ * Makes the call one case describes.
+ *
+ * @param evaluator - Built from the document the case's file carries.
+ * @param c - The case.
+ * @returns What the SDK answered, to compare against the case's expectation.
+ */
 function run(evaluator: Evaluator, c: Case): unknown {
   switch (c.call) {
     case 'flag':
@@ -32,9 +46,9 @@ function run(evaluator: Evaluator, c: Case): unknown {
     case 'killSwitch':
       return evaluator.killSwitch(c.key);
     case 'maintenance':
-      return evaluator.maintenance(Date.parse(c.now!));
+      return evaluator.maintenance(Date.parse(c.now));
     case 'point':
-      return { point: point(c.namespace!, c.key, c.salt!, c.unit!) };
+      return { point: point(c.namespace, c.key, c.salt, c.unit) };
   }
 }
 
