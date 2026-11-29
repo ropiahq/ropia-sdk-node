@@ -2,11 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseDocument } from '../src/document.ts';
 import { Evaluator } from '../src/evaluate.ts';
-import { flag, seal } from './helpers.ts';
+import { flag, seal } from './ruleset.ts';
 
 // Where JavaScript and the Go reference would differ if this SDK leaned on
 // the language's defaults. The conformance suite does not reach these.
 
+/**
+ * Builds an evaluator holding one flag, decided by one condition.
+ *
+ * @param attribute - The attribute the condition reads.
+ * @param operator - The comparison it makes.
+ * @param value - What it compares against.
+ * @returns The evaluator, with the flag keyed `f`.
+ */
 function rules(attribute: string, operator: string, value: string): Evaluator {
   const targeting = { mode: 'rules', noMatch: 'off', segmentId: null, rules: [{ id: 'r1', match: 'all', name: '', conditions: [{ attribute, operator, value }] }] };
   return new Evaluator(parseDocument(seal(1, { flags: [{ ...(flag('f', true) as object), targeting }] })));
