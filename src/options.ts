@@ -2,9 +2,6 @@ import { hostname } from 'node:os';
 import type { RopiaOptions } from './types.ts';
 import { SDK_VERSION } from './version.ts';
 
-// Where Ropia is, unless the caller names somewhere else. No SDK hardcodes
-// any other address: where rulesets are downloaded from is whatever
-// /v1/sdk/delivery answers, so the CDN can move without an SDK release.
 const ROPIA_API = 'https://api.ropia.co';
 
 const SERVICE = /^[A-Za-z0-9._-]{1,100}$/;
@@ -97,6 +94,16 @@ export function settle(options: RopiaOptions): Settled {
   };
 }
 
+/**
+ * Reads a millisecond option, or falls back when it was not given.
+ *
+ * @param value - What the caller passed, if anything.
+ * @param fallback - Used when the caller passed nothing.
+ * @param name - The option's name, for the error message.
+ * @returns The number of milliseconds to use.
+ * @throws TypeError If the value is not a whole number of milliseconds between
+ * 1 and 2^31 - 1, the longest delay a Node timer accepts.
+ */
 function duration(value: number | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
   if (!Number.isSafeInteger(value) || value < 1 || value > 2 ** 31 - 1) {
@@ -115,6 +122,13 @@ export function addressAllowed(url: URL, insecure: boolean): boolean {
   return url.protocol === 'http:' && (isLocal(url.hostname) || insecure);
 }
 
+/**
+ * Whether a host name is this machine. Plain http is allowed only here, so
+ * this decides where a credential may travel unencrypted.
+ *
+ * @param host - A URL's host name, without its port.
+ * @returns True for localhost, the loopback addresses, and `.localhost` names.
+ */
 function isLocal(host: string): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
 }
