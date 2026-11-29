@@ -35,6 +35,11 @@ export interface Targeting {
   segmentId: string | null;
 }
 
+/** The share of a flag's audience a rollout gives the feature to. */
+export interface Rollout {
+  percentage: number;
+}
+
 export interface Experiment {
   exposureUnit: string;
   variants: { id: string; trafficPercent: number }[];
@@ -49,7 +54,7 @@ export interface Flag {
   flagKey: string;
   overrides: BoolOverride[];
   prerequisiteFlagKeys: string[];
-  rollout: { percentage: number } | null;
+  rollout: Rollout | null;
   salt: string;
   targeting: Targeting | null;
 }
@@ -110,11 +115,20 @@ const CHECKSUM_LENGTH = 'sha256:'.length + 64;
 const VERSION_KEY = ',"version":';
 const PUBLISHED_KEY = ',"publishedAt":"';
 
-// The checksum covers the canonical document without its three header fields.
-// The server sends canonical JSON with keys in ascending order, so the headers
-// sit at known places: checksum first, version second to last before
-// workspaceId, publishedAt before schemaVersion. Nothing after publishedAt can
-// hold arbitrary JSON, so searching from the end cannot land inside a config value.
+/**
+ * Recovers the bytes the checksum was taken over: the canonical document
+ * without its three header fields.
+ *
+ * The server sends canonical JSON with keys in ascending order, so the headers
+ * sit at known places: checksum first, version second to last before
+ * workspaceId, publishedAt before schemaVersion. Nothing after publishedAt can
+ * hold arbitrary JSON, so searching from the end cannot land inside a config
+ * value.
+ *
+ * @param text - A document exactly as the server sent it, still unparsed.
+ * @returns The content to hash, or undefined when the text is not shaped like
+ * a document this SDK can verify.
+ */
 function contentOf(text: string): string | undefined {
   if (!text.startsWith(CHECKSUM_HEAD) || text.charCodeAt(CHECKSUM_HEAD.length + CHECKSUM_LENGTH) !== 0x22) return undefined;
   const afterChecksum = CHECKSUM_HEAD.length + CHECKSUM_LENGTH + 2;
@@ -128,6 +142,13 @@ function contentOf(text: string): string | undefined {
   return '{' + text.slice(afterChecksum, published) + text.slice(publishedEnd + 1, version) + text.slice(versionEnd);
 }
 
+/**
+ * Freezes a value and everything inside it, so a caller handed a config value
+ * by reference cannot change what every later caller sees.
+ *
+ * @param value - Anything. Non-objects are left alone, and so is anything
+ * already frozen, which is also what stops a cycle looping for ever.
+ */
 function freeze(value: unknown): void {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return;
   Object.freeze(value);
@@ -219,6 +240,16 @@ export function parsePatch(text: string): RulesetPatch {
   return patch;
 }
 
+/**
+ * Applies one collection's changes to the items held.
+ *
+ * @param items - The collection from the document in use.
+ * @param changes - What the patch does to it, or undefined when the patch
+ * leaves it alone.
+ * @param key - Reads an item's identity, so a changed item replaces the one
+ * it supersedes rather than joining it.
+ * @returns The collection after the change. The array passed in is not touched.
+ */
 function merge<T>(items: T[], changes: Changes<T> | undefined, key: (item: T) => string): T[] {
   if (changes === undefined) return items;
   const byKey = new Map<string, T>();
