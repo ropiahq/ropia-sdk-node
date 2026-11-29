@@ -1,23 +1,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { applyPatch, parseDocument, parsePatch, RulesetError, type RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type Context, type FlagResult, type Result } from './evaluate.ts';
-import { gzipSync } from 'node:zlib';
 import { EventParser, type ServerEvent } from './sse.ts';
-import { Recorder, type Batch } from './telemetry.ts';
+import { Reporter } from './reporter.ts';
 import { RopiaError, rejection } from './errors.ts';
 import { addressAllowed, settle } from './options.ts';
 import type { Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
 
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 const FETCH_TIMEOUT_MS = 15_000;
-/** The first report comes early, so a new integration shows in the console within a minute or so. */
-const FIRST_REPORT_MS = 60_000;
-const REPORT_EVERY_MS = 5 * 60_000;
-const REPORT_TIMEOUT_MS = 10_000;
-/** Batches waiting to be sent again. Older ones are dropped first. */
-const MAX_PENDING = 10;
-const PENDING_FOR_MS = 24 * 60 * 60_000;
-const GZIP_FROM_BYTES = 4096;
 /** Consecutive stream failures before the plain fetch is tried as well. */
 const FETCH_AFTER_FAILURES = 3;
 
@@ -46,12 +37,7 @@ export class Ropia {
   /** Whether the next stream may resume from the held version. */
   #resume = true;
 
-  #recorder: Recorder | null = null;
-  readonly #recordAssignments: boolean;
-  #pending: { batch: Batch; at: number }[] = [];
-  #reporting: Promise<void> | undefined;
-  #reporter: NodeJS.Timeout | undefined;
-  readonly #telemetryUrl: string;
+  #reporter: Reporter | null = null;
 
   readonly #streamUrl: string;
   readonly #rulesetUrl: string;
@@ -85,17 +71,24 @@ export class Ropia {
     this.#streamUrl = settled.streamUrl;
     this.#rulesetUrl = settled.rulesetUrl;
     this.#deliveryUrl = settled.deliveryUrl;
-    this.#telemetryUrl = settled.telemetryUrl;
     this.#insecure = settled.insecure;
     this.#headers = settled.headers;
-    this.#recordAssignments = settled.recordAssignments;
     this.#stream = settled.stream;
     this.#pollInterval = settled.pollInterval;
     this.#connectTimeout = settled.connectTimeout;
     this.#idleTimeout = settled.idleTimeout;
     this.#retryBase = settled.retryBase;
     this.#retryMax = settled.retryMax;
-    if (settled.reportUsage) this.#recorder = new Recorder(Date.now());
+    if (settled.reportUsage) {
+      this.#reporter = new Reporter({
+        url: settled.telemetryUrl,
+        headers: settled.headers,
+        signal: this.#lifetime.signal,
+        recordAssignments: settled.recordAssignments,
+        version: () => this.#evaluator?.document.version ?? null,
+        exposure: (key, context) => this.#evaluator?.exposure(key, context),
+      });
+    }
   }
 
   /**
@@ -115,17 +108,7 @@ export class Ropia {
       };
     });
     this.#task = this.#run();
-    if (this.#recorder !== null) {
-      // A fleet started together must not report together.
-      this.#reporter = setTimeout(() => {
-        void this.#report();
-        if (this.#recorder === null || this.#closed) return;
-        this.#reporter = setInterval(() => void this.#report(), REPORT_EVERY_MS);
-        this.#reporter.unref();
-      }, FIRST_REPORT_MS * (0.75 + Math.random() / 2));
-      // Reporting alone must not keep a process alive.
-      this.#reporter.unref();
-    }
+    this.#reporter?.start();
     return this.#startup;
   }
 
@@ -135,17 +118,16 @@ export class Ropia {
   }
 
   isOnDetail(key: string, context?: Context, whenUnknown = false): FlagResult {
-    const recorder = this.#recorder;
-    if (recorder === null) return this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
+    const reporter = this.#reporter;
+    if (reporter === null || !reporter.active) return this.#flag(key, context, whenUnknown);
     const started = performance.now();
-    const result: FlagResult = this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
-    recorder.record(key, result, (performance.now() - started) * 1000, context);
-    if (this.#recordAssignments && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
-      const exposure = this.#evaluator?.exposure(key, context);
-      if (exposure !== undefined) recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now());
-    }
-    if (recorder.full) void this.#report();
+    const result = this.#flag(key, context, whenUnknown);
+    reporter.observe(key, result, (performance.now() - started) * 1000, context);
     return result;
+  }
+
+  #flag(key: string, context: Context | undefined, whenUnknown: boolean): FlagResult {
+    return this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
   }
 
   /** The value is shared and frozen; copy it before changing it. */
@@ -204,17 +186,16 @@ export class Ropia {
    * end: for a process about to be frozen or stopped. It never rejects.
    */
   flush(): Promise<void> {
-    return this.#report();
+    return this.#reporter?.flush() ?? Promise.resolve();
   }
 
   /** Ends the connection and its timers. The last ruleset keeps answering evaluations. */
   async close(): Promise<void> {
     this.#closed = true;
     this.#connected = false;
-    clearInterval(this.#reporter);
     // The last counts are sent before the connection is torn down.
-    if (this.#startup !== undefined && !this.#gaveUp) await this.#report(2_000);
-    this.#recorder = null;
+    if (this.#startup !== undefined && !this.#gaveUp) await this.#reporter?.flush(2_000);
+    this.#reporter?.stop();
     this.#lifetime.abort();
     this.#settle(false);
     await this.#task;
@@ -226,48 +207,6 @@ export class Ropia {
         listener(payload);
       } catch {
         // A listener must not be able to end the connection.
-      }
-    }
-  }
-
-  /** Sends what was counted since the last report, and anything still waiting from earlier ones. */
-  #report(timeoutMs = REPORT_TIMEOUT_MS): Promise<void> {
-    return (this.#reporting ??= this.#send(timeoutMs).finally(() => (this.#reporting = undefined)));
-  }
-
-  async #send(timeoutMs: number): Promise<void> {
-    const now = Date.now();
-    const batch = this.#recorder?.take(now, this.#evaluator?.document.version ?? null);
-    if (batch !== undefined) this.#pending.push({ batch, at: now });
-    while (this.#pending.length > MAX_PENDING || (this.#pending.length > 0 && now - this.#pending[0]!.at > PENDING_FOR_MS)) {
-      this.#pending.shift();
-    }
-    while (this.#pending.length > 0 && !this.#gaveUp) {
-      const body = JSON.stringify(this.#pending[0]!.batch);
-      const headers: Record<string, string> = { ...this.#headers, 'Content-Type': 'application/json' };
-      let payload: string | Uint8Array = body;
-      if (body.length >= GZIP_FROM_BYTES) {
-        payload = gzipSync(body);
-        headers['Content-Encoding'] = 'gzip';
-      }
-      let status: number;
-      try {
-        const response = await fetch(this.#telemetryUrl, {
-          method: 'POST', headers, body: payload, redirect: 'error',
-          signal: AbortSignal.any([this.#lifetime.signal, AbortSignal.timeout(timeoutMs)]),
-        });
-        status = response.status;
-        await response.body?.cancel();
-      } catch {
-        return;
-      }
-      // Sent again later, under the same id, only when it may yet be accepted.
-      if (status === 429 || status >= 500) return;
-      this.#pending.shift();
-      if (status === 401 || status === 403) {
-        this.#recorder = null;
-        this.#pending = [];
-        clearInterval(this.#reporter);
       }
     }
   }
@@ -294,8 +233,7 @@ export class Ropia {
         this.#emit('error', error);
         if (error.fatal) {
           this.#gaveUp = true;
-          this.#recorder = null;
-          clearInterval(this.#reporter);
+          this.#reporter?.stop();
           this.#settle(false);
           break;
         }
