@@ -8,6 +8,14 @@ const FETCH_TIMEOUT_MS = 15_000;
 /** Consecutive stream failures before the plain fetch is tried as well. */
 const FETCH_AFTER_FAILURES = 3;
 
+/**
+ * Reads an event's data as a JSON object.
+ *
+ * @param event - One event from the stream.
+ * @returns Its fields, or an empty object when the data is not a JSON object.
+ * A malformed event is treated as carrying nothing rather than ending the
+ * stream, since every field it could hold is optional anyway.
+ */
 function payload(event: ServerEvent): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(event.data);
@@ -84,7 +92,7 @@ export class Feed {
           wait = await this.#consume(() => (failures = 0));
         } else {
           await this.#poll();
-          this.#online();
+          this.#host.online();
           failures = 0;
           wait = this.#pollInterval;
         }
@@ -109,10 +117,15 @@ export class Feed {
     }
   }
 
-  #online(): void {
-    this.#host.online();
-  }
-
+  /**
+   * Parses a ruleset document and takes it into use.
+   *
+   * @param text - A document as Ropia or the CDN sent it.
+   * @throws RopiaError With code `RULESET_REJECTED` when it cannot be read or
+   * its checksum does not match. Resuming is turned off first, so the next
+   * stream is sent the whole document rather than a patch onto a version this
+   * process never managed to hold.
+   */
   #load(text: string): void {
     let document;
     try {
@@ -131,6 +144,12 @@ export class Feed {
     this.#host.adopt(document);
   }
 
+  /**
+   * Asks Ropia itself for the newest ruleset, sending the version held so an
+   * unchanged one costs a 304 rather than a whole document.
+   *
+   * @throws RopiaError If Ropia answers anything other than 200 or 304.
+   */
   async #fetch(): Promise<void> {
     const headers: Record<string, string> = { ...this.#headers, Accept: 'application/json' };
     if (this.#version > 0) headers['If-None-Match'] = `"${this.#version}"`;
@@ -157,6 +176,16 @@ export class Feed {
     this.#load(await response.text());
   }
 
+  /**
+   * Fetches from an address Ropia named, deliberately without the credential:
+   * published documents are served to anyone holding the URL, and the
+   * credential must not travel anywhere Ropia points this process at.
+   *
+   * @param url - The address Ropia gave for this version.
+   * @returns The response whatever its status; the caller decides what to do.
+   * @throws RopiaError With code `PROTOCOL` if that address is not one this
+   * SDK may use, which stops Ropia moving a process onto plain http.
+   */
   #published(url: string): Promise<Response> {
     const target = new URL(url);
     if (!addressAllowed(target, this.#insecure)) {
@@ -267,17 +296,17 @@ export class Feed {
             case 'ruleset':
               this.#load(event.data);
               behind = 0;
-              this.#online();
+              this.#host.online();
               healthy();
               break;
             case 'ruleset-current':
-              this.#online();
+              this.#host.online();
               healthy();
               break;
             case 'ruleset-available':
               await this.#take(payload(event)['url']);
               behind = 0;
-              this.#online();
+              this.#host.online();
               healthy();
               break;
             case 'ruleset-patch': {
@@ -297,7 +326,7 @@ export class Feed {
               }
               this.#adopt(applyPatch(held, patch));
               behind = 0;
-              this.#online();
+              this.#host.online();
               healthy();
               break;
             }
