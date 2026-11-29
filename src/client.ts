@@ -1,119 +1,13 @@
-import { hostname } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { applyPatch, parseDocument, parsePatch, RulesetError, type RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type Context, type FlagResult, type Result } from './evaluate.ts';
 import { gzipSync } from 'node:zlib';
 import { EventParser, type ServerEvent } from './sse.ts';
 import { Recorder, type Batch } from './telemetry.ts';
-import { SDK_VERSION } from './version.ts';
+import { RopiaError, rejection } from './errors.ts';
+import { addressAllowed, settle } from './options.ts';
+import type { Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
 
-export interface RopiaOptions {
-  /**
-   * Where Ropia is. Defaults to `https://api.ropia.co`. Pass it only to reach
-   * a relay running inside your network, or a Ropia you host yourself.
-   */
-  baseUrl?: string;
-  clientId: string;
-  clientSecret: string;
-  app: {
-    /** Your application's name: 1–100 of `A-Z a-z 0-9 . _ -`. */
-    name: string;
-    /** Identifies this one running copy. Defaults to the host name and process id. */
-    instanceId?: string;
-    /** Shown in the console instead of instanceId. */
-    instanceName?: string;
-    region?: string;
-  };
-  /**
-   * The slug or key of the environment this process is meant to run against.
-   * The credential decides the environment; this only catches a credential
-   * configured in the wrong place.
-   */
-  environment?: string;
-  /**
-   * Hold a stream open (the default), or ask on an interval when false. A
-   * stream is how a kill switch or maintenance mode reaches this process at
-   * once; without one they arrive with the next poll. Turn it off only where
-   * a connection cannot be held, such as a function that runs per request.
-   */
-  updates?: 'poll' | 'stream';
-  /** How often to ask when `stream` is false. Default 30 s. */
-  pollIntervalMs?: number;
-  /** How long `connect()` waits for the first ruleset. Default 5 s. */
-  connectTimeoutMs?: number;
-  /** A stream silent for this long is reopened. Default 45 s: three missed heartbeats. */
-  idleTimeoutMs?: number;
-  /** Reconnect back-off bounds. Defaults 1 s and 60 s. */
-  retryBaseMs?: number;
-  retryMaxMs?: number;
-  /**
-   * Report flag evaluation counts to Ropia (the default): a minute after
-   * connecting, then every five minutes, and when the client closes. Only
-   * counts, latency and the names of context attributes are sent: never a
-   * context value, user id or target id.
-   */
-  reportUsage?: boolean;
-  /**
-   * Also report which subject received which variant of an experiment, so
-   * the console can show and export exposures. Off by default: it sends the
-   * `userId`, `sessionId` or `targetId` the experiment assigns by, which
-   * identifies your end users. Turn it on only if you may share those ids.
-   */
-  recordExperimentAssignments?: boolean;
-  /** Send the credential over plain HTTP to a host that is not this machine. */
-  allowInsecureHttp?: boolean;
-}
-
-export interface RopiaStatus {
-  /** Whether the last contact with Ropia succeeded. Evaluation does not depend on it. */
-  connected: boolean;
-  /** True once the SDK has given up: the credential or an option must change. */
-  gaveUp: boolean;
-  closed: boolean;
-  /** The ruleset version evaluations are answered from, or null before the first one. */
-  version: number | null;
-  publishedAt: string | null;
-  lastError: RopiaError | null;
-}
-
-export interface Maintenance {
-  /** True when your app should refuse requests. */
-  refuseRequests: boolean;
-  message: string;
-  httpResponse: string;
-  retryAfterSeconds: number;
-}
-
-export interface RopiaEvents {
-  update: { version: number; publishedAt: string };
-  error: RopiaError;
-}
-
-export class RopiaError extends Error {
-  override name = 'RopiaError';
-  /** The server's error code, or one of NETWORK, STREAM_IDLE, STREAM_CLOSED, PROTOCOL, RULESET_REJECTED, CREDENTIAL_REVOKED. */
-  readonly code: string;
-  readonly status: number | undefined;
-  /** True when retrying cannot succeed until the credential or the configuration changes. */
-  readonly fatal: boolean;
-  /** @internal */ retryAfterMs: number | undefined;
-
-  constructor(code: string, message: string, options: { status?: number; fatal?: boolean; cause?: unknown } = {}) {
-    super(message, options.cause === undefined ? undefined : { cause: options.cause });
-    this.code = code;
-    this.status = options.status;
-    this.fatal = options.fatal === true;
-  }
-}
-
-// Where Ropia is, unless the caller names somewhere else. No SDK hardcodes
-// any other address: where rulesets are downloaded from is whatever
-// /v1/sdk/delivery answers, so the CDN can move without an SDK release.
-const ROPIA_API = 'https://api.ropia.co';
-
-const SERVICE = /^[A-Za-z0-9._-]{1,100}$/;
-const REGION = /^[A-Za-z0-9._-]{0,64}$/;
-const PRINTABLE = /^[\x20-\x7e]+$/;
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 const FETCH_TIMEOUT_MS = 15_000;
 /** The first report comes early, so a new integration shows in the console within a minute or so. */
@@ -127,34 +21,8 @@ const GZIP_FROM_BYTES = 4096;
 /** Consecutive stream failures before the plain fetch is tried as well. */
 const FETCH_AFTER_FAILURES = 3;
 
-function duration(value: number | undefined, fallback: number, name: string): number {
-  if (value === undefined) return fallback;
-  if (!Number.isSafeInteger(value) || value < 1 || value > 2 ** 31 - 1) {
-    throw new TypeError(`${name} must be a whole number of milliseconds.`);
-  }
-  return value;
-}
 
-function isLocal(host: string): boolean {
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
-}
 
-async function rejection(response: Response): Promise<RopiaError> {
-  let code = 'HTTP_' + response.status;
-  let message = `Ropia answered ${response.status}.`;
-  try {
-    const body = (await response.json()) as { error?: { code?: unknown; message?: unknown } };
-    if (typeof body.error?.code === 'string') code = body.error.code;
-    if (typeof body.error?.message === 'string') message = body.error.message;
-  } catch {
-    await response.body?.cancel().catch(() => {});
-  }
-  const status = response.status;
-  const error = new RopiaError(code, message, { status, fatal: status === 400 || status === 401 || status === 403 });
-  const retryAfter = Number(response.headers.get('retry-after'));
-  if (retryAfter > 0) error.retryAfterMs = Math.min(retryAfter, 300) * 1000;
-  return error;
-}
 
 function payload(event: ServerEvent): Record<string, unknown> {
   try {
@@ -213,59 +81,21 @@ export class Ropia {
   };
 
   constructor(options: RopiaOptions) {
-    const { app, clientId, clientSecret } = options;
-    if (typeof clientId !== 'string' || clientId === '' || typeof clientSecret !== 'string' || clientSecret === '') {
-      throw new TypeError('clientId and clientSecret are required.');
-    }
-    const base = new URL(options.baseUrl ?? ROPIA_API);
-    if (base.username !== '' || base.password !== '' || base.search !== '' || base.hash !== '') {
-      throw new TypeError('baseUrl must not carry credentials, a query or a fragment.');
-    }
-    if (base.protocol !== 'https:' && !(base.protocol === 'http:' && (isLocal(base.hostname) || options.allowInsecureHttp === true))) {
-      throw new TypeError('baseUrl must use https. Plain http is accepted for this machine, or with allowInsecureHttp.');
-    }
-    const root = base.origin + base.pathname.replace(/\/+$/, '');
-    this.#streamUrl = root + '/v1/sdk/stream';
-    this.#rulesetUrl = root + '/v1/sdk/ruleset';
-    this.#deliveryUrl = root + '/v1/sdk/delivery';
-    this.#insecure = options.allowInsecureHttp === true;
-    this.#telemetryUrl = root + '/v1/sdk/telemetry';
-    if (options.reportUsage !== false) this.#recorder = new Recorder(Date.now());
-    this.#recordAssignments = options.recordExperimentAssignments === true;
-
-    if (typeof app?.name !== 'string' || !SERVICE.test(app.name)) {
-      throw new TypeError('app.name must be 1–100 characters of A-Z a-z 0-9 . _ -');
-    }
-    const id = app.instanceId ?? `${hostname()}:${process.pid}`.replace(/[^\x20-\x7e]/g, '_').slice(0, 200);
-    if (!PRINTABLE.test(id) || id.length > 200) throw new TypeError('app.instanceId must be 1–200 printable ASCII characters.');
-    if (app.region !== undefined && !REGION.test(app.region)) {
-      throw new TypeError('app.region must be at most 64 characters of A-Z a-z 0-9 . _ -');
-    }
-    if (app.instanceName !== undefined && (!PRINTABLE.test(app.instanceName) || app.instanceName.length > 100)) {
-      throw new TypeError('app.instanceName must be 1–100 printable ASCII characters.');
-    }
-    if (options.environment !== undefined && !PRINTABLE.test(options.environment)) {
-      throw new TypeError('environment must be printable ASCII.');
-    }
-    this.#headers = {
-      Authorization: 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64'),
-      'X-Ropia-Sdk': 'node/' + SDK_VERSION,
-      'X-Ropia-Runtime-Service': app.name,
-      'X-Ropia-Runtime-Id': id,
-      'X-Ropia-Runtime-Started-At': new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
-      'X-Ropia-Capabilities': 'maintenance-mode, notices, patches',
-    };
-    if (app.region) this.#headers['X-Ropia-Runtime-Region'] = app.region;
-    if (app.instanceName) this.#headers['X-Ropia-Runtime-Name'] = app.instanceName;
-    if (options.environment) this.#headers['X-Ropia-Environment'] = options.environment;
-
-    this.#stream = options.updates !== 'poll';
-    this.#pollInterval = duration(options.pollIntervalMs, 30_000, 'pollIntervalMs');
-    this.#connectTimeout = duration(options.connectTimeoutMs, 5_000, 'connectTimeoutMs');
-    this.#idleTimeout = duration(options.idleTimeoutMs, 45_000, 'idleTimeoutMs');
-    this.#retryBase = duration(options.retryBaseMs, 1_000, 'retryBaseMs');
-    this.#retryMax = duration(options.retryMaxMs, 60_000, 'retryMaxMs');
-    if (this.#retryBase > this.#retryMax) throw new TypeError('retryBaseMs exceeds retryMaxMs.');
+    const settled = settle(options);
+    this.#streamUrl = settled.streamUrl;
+    this.#rulesetUrl = settled.rulesetUrl;
+    this.#deliveryUrl = settled.deliveryUrl;
+    this.#telemetryUrl = settled.telemetryUrl;
+    this.#insecure = settled.insecure;
+    this.#headers = settled.headers;
+    this.#recordAssignments = settled.recordAssignments;
+    this.#stream = settled.stream;
+    this.#pollInterval = settled.pollInterval;
+    this.#connectTimeout = settled.connectTimeout;
+    this.#idleTimeout = settled.idleTimeout;
+    this.#retryBase = settled.retryBase;
+    this.#retryMax = settled.retryMax;
+    if (settled.reportUsage) this.#recorder = new Recorder(Date.now());
   }
 
   /**
@@ -545,7 +375,7 @@ export class Ropia {
 
   #published(url: string): Promise<Response> {
     const target = new URL(url);
-    if (target.protocol !== 'https:' && !(target.protocol === 'http:' && (isLocal(target.hostname) || this.#insecure))) {
+    if (!addressAllowed(target, this.#insecure)) {
       throw new RopiaError('PROTOCOL', 'Ropia named a download address that is not https.');
     }
     return fetch(target, {
