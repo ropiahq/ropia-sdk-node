@@ -126,8 +126,11 @@ A flag that needs an id your context does not carry is off, with the reason
 - Before the first rules arrive, your own `whenUnknown` values answer.
 - After that, the rules the SDK already holds answer, for as long as the
   process lives.
-- The SDK reconnects on its own, waiting between 1 and 60 seconds, and picks
-  up from the version it holds.
+- The SDK reconnects on its own and picks up from the version it holds. Each
+  wait is a random time between zero and a ceiling that starts at one second
+  and doubles after every failure, up to sixty seconds, so a fleet that lost
+  the same server does not all come back at once. A `Retry-After` from Ropia
+  is used instead when it sends one.
 - After three failed connections in a row it also tries a plain fetch, in case
   something on the network path does not pass streams.
 - Maintenance mode that is set to end at a certain time ends on the SDK's own
@@ -226,3 +229,7 @@ never slows down or fails a check.
 ## Working on the SDK itself
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
