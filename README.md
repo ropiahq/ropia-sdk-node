@@ -18,7 +18,6 @@ Create one client when the application starts.
 import { Ropia } from '@ropia/node';
 
 export const ropia = new Ropia({
-  baseUrl: process.env.ROPIA_URL!,
   clientId: process.env.ROPIA_CLIENT_ID!,
   clientSecret: process.env.ROPIA_CLIENT_SECRET!,
   app: { name: 'checkout-api', region: process.env.AWS_REGION },
@@ -29,6 +28,10 @@ await ropia.connect();
 
 The Client ID and Client Secret come from an API key in the Ropia console. A
 key belongs to one environment, so the SDK needs no environment setting.
+
+There is no address to set either. The SDK talks to `https://api.ropia.co`
+unless you pass `baseUrl`, which you only do to reach a relay inside your
+network or a Ropia you host yourself.
 
 `connect()` resolves `true` once a ruleset is held, or `false` after five
 seconds while the SDK keeps trying in the background. It never rejects.
@@ -180,7 +183,7 @@ for up to 24 hours; reporting never delays or fails an evaluation.
 
 | Option | Default | |
 | --- | --- | --- |
-| `baseUrl` | required | `https`. Plain `http` is accepted for this machine only, or with `allowInsecureHttp`. |
+| `baseUrl` | `https://api.ropia.co` | Pass it only for a relay, or a Ropia you host. `https`. Plain `http` is accepted for this machine only, or with `allowInsecureHttp`. |
 | `clientId`, `clientSecret` | required | |
 | `app.name` | required | Your application's name, as the console shows it. `A-Z a-z 0-9 . _ -`, up to 100. |
 | `app.instanceId` | host name and process id | Identifies this one running copy. |
