@@ -1,6 +1,10 @@
-import { gzipSync } from 'node:zlib';
-import type { Context, FlagResult } from './evaluate.ts';
+import { gzip } from 'node:zlib';
+import type { FlagResult } from './evaluate.ts';
+import type { Context } from './types.ts';
+import { promisify } from 'node:util';
 import { Recorder, type Batch } from './telemetry.ts';
+
+const compress = promisify(gzip);
 
 /** The first report comes early, so a new integration shows in the console within a minute or so. */
 const FIRST_REPORT_MS = 60_000;
@@ -11,8 +15,11 @@ const MAX_PENDING = 10;
 const PENDING_FOR_MS = 24 * 60 * 60_000;
 const GZIP_FROM_BYTES = 4096;
 
+/** What the {@link Reporter} needs from the client that owns it. */
 export interface ReporterOptions {
+  /** Where batches are sent. */
   url: string;
+  /** Sent with every batch, including the credential. */
   headers: Record<string, string>;
   /** Aborted when the client closes. */
   signal: AbortSignal;
@@ -82,19 +89,34 @@ export class Reporter {
     this.#pending = [];
   }
 
+  /**
+   * Closes the current window and sends it, oldest batch first, along with
+   * anything an earlier attempt could not deliver.
+   *
+   * It returns rather than throws on every failure, because telemetry must
+   * never become the reason an application fails. A batch Ropia may yet
+   * accept is kept for the next attempt; one it has refused is dropped.
+   *
+   * @param timeoutMs - How long any one request may take.
+   */
   async #send(timeoutMs: number): Promise<void> {
     const now = Date.now();
     const batch = this.#recorder?.take(now, this.#options.version());
     if (batch !== undefined) this.#pending.push({ batch, at: now });
-    while (this.#pending.length > MAX_PENDING || (this.#pending.length > 0 && now - this.#pending[0]!.at > PENDING_FOR_MS)) {
+    for (;;) {
+      const oldest = this.#pending[0];
+      if (oldest === undefined) break;
+      if (this.#pending.length <= MAX_PENDING && now - oldest.at <= PENDING_FOR_MS) break;
       this.#pending.shift();
     }
-    while (this.#pending.length > 0) {
-      const body = JSON.stringify(this.#pending[0]!.batch);
+    for (;;) {
+      const next = this.#pending[0];
+      if (next === undefined) break;
+      const body = JSON.stringify(next.batch);
       const headers: Record<string, string> = { ...this.#options.headers, 'Content-Type': 'application/json' };
       let payload: string | Uint8Array = body;
       if (body.length >= GZIP_FROM_BYTES) {
-        payload = gzipSync(body);
+        payload = await compress(body);
         headers['Content-Encoding'] = 'gzip';
       }
       let status: number;
