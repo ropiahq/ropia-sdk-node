@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { Ropia, RopiaError, type RopiaOptions } from '../src/client.ts';
+import { Ropia } from '../src/client.ts';
+import { RopiaError } from '../src/errors.ts';
+import type { RopiaOptions } from '../src/types.ts';
 import { SDK_VERSION } from '../src/version.ts';
 import { FakeRopia, flag, seal, until } from './helpers.ts';
 
