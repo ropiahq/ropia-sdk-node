@@ -1,15 +1,23 @@
 import type { RopiaError } from './errors.ts';
 
-/** The shape of the SDK as a caller sees it: what you pass in, and what you can read back. */
+/** What the application knows about the caller. Nested keys are addressed as `user.plan`. */
+export type Context = Readonly<Record<string, unknown>>;
 
+/**
+ * What you pass to `new Ropia(...)`. Only `clientId`, `clientSecret` and
+ * `app.name` are needed; everything else has a working default.
+ */
 export interface RopiaOptions {
   /**
    * Where Ropia is. Defaults to `https://api.ropia.co`. Pass it only to reach
    * a relay running inside your network, or a Ropia you host yourself.
    */
   baseUrl?: string;
+  /** The Client ID of an SDK credential from the Ropia console. */
   clientId: string;
+  /** Its Client Secret. The credential fixes which environment this process reads. */
   clientSecret: string;
+  /** How this process names itself in the console's SDK Health. */
   app: {
     /** Your application's name: 1–100 of `A-Z a-z 0-9 . _ -`. */
     name: string;
@@ -17,6 +25,7 @@ export interface RopiaOptions {
     instanceId?: string;
     /** Shown in the console instead of instanceId. */
     instanceName?: string;
+    /** Where this copy runs, such as `eu-west-1`. Shown in the console. */
     region?: string;
   };
   /**
@@ -38,8 +47,14 @@ export interface RopiaOptions {
   connectTimeoutMs?: number;
   /** A stream silent for this long is reopened. Default 45 s: three missed heartbeats. */
   idleTimeoutMs?: number;
-  /** Reconnect back-off bounds. Defaults 1 s and 60 s. */
+  /**
+   * The ceiling on the first wait before reconnecting, which doubles after
+   * every failure. Default 1 s. Each wait is a random time between zero and
+   * that ceiling, so a fleet that lost the same server does not all return at
+   * once.
+   */
   retryBaseMs?: number;
+  /** The largest that ceiling can reach. Default 60 s. */
   retryMaxMs?: number;
   /**
    * Report flag evaluation counts to Ropia (the default): a minute after
@@ -59,27 +74,45 @@ export interface RopiaOptions {
   allowInsecureHttp?: boolean;
 }
 
+/**
+ * What `ropia.status` reports: the state of the connection, and the ruleset
+ * now answering evaluations. Read it for a health check. Evaluation depends
+ * on none of it.
+ */
 export interface RopiaStatus {
   /** Whether the last contact with Ropia succeeded. Evaluation does not depend on it. */
   connected: boolean;
   /** True once the SDK has given up: the credential or an option must change. */
   gaveUp: boolean;
+  /** True once `close()` has been called. */
   closed: boolean;
   /** The ruleset version evaluations are answered from, or null before the first one. */
   version: number | null;
+  /** When Ropia published the ruleset in use, as an ISO 8601 UTC timestamp, or null before the first one. */
   publishedAt: string | null;
+  /** The last failure. Cleared on the next successful contact, and null when nothing has failed. */
   lastError: RopiaError | null;
 }
 
+/**
+ * What `ropia.maintenance()` answers: whether to stop serving requests, and
+ * what to tell callers while you are.
+ */
 export interface Maintenance {
   /** True when your app should refuse requests. */
   refuseRequests: boolean;
+  /** What to tell callers, as written in the console. */
   message: string;
+  /** The status line to answer with, such as `503 Service Unavailable`. */
   httpResponse: string;
+  /** How long to ask callers to wait, for a `Retry-After` header. */
   retryAfterSeconds: number;
 }
 
+/** The events `ropia.on(...)` can listen for. */
 export interface RopiaEvents {
+  /** A new ruleset is now answering evaluations. */
   update: { version: number; publishedAt: string };
+  /** Something failed. The SDK is already handling it: this is a report, not a request to act. */
   error: RopiaError;
 }
