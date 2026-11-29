@@ -1,15 +1,12 @@
 import type { RulesetDocument } from './document.ts';
-import { Evaluator, type ConfigResult, type Context, type FlagResult, type Result } from './evaluate.ts';
+import { Evaluator, type ConfigResult, type FlagResult, type Result } from './evaluate.ts';
 import { Reporter } from './reporter.ts';
 import { RopiaError } from './errors.ts';
 import { settle } from './options.ts';
 import { Feed } from './feed.ts';
-import type { Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
+import type { Context, Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
 
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
-
-
-
 
 /**
  * The Ropia client. Network activity keeps a ruleset current in the
@@ -38,6 +35,14 @@ export class Ropia {
     error: new Set(),
   };
 
+  /**
+   * Checks the options and prepares the connection without opening it. A bad
+   * option throws here, where the mistake is easy to place, rather than later
+   * out of a background task. Nothing reaches the network until `connect()`.
+   *
+   * @param options - At least `clientId`, `clientSecret` and `app.name`.
+   * @throws TypeError If an option is missing or malformed.
+   */
   constructor(options: RopiaOptions) {
     const settled = settle(options);
     this.#connectTimeout = settled.connectTimeout;
@@ -62,9 +67,11 @@ export class Ropia {
   }
 
   /**
-   * Starts the background connection. Resolves true once a ruleset is held, or
-   * false after `connectTimeoutMs` while the SDK keeps trying. It never
-   * rejects: an application starts whether or not Ropia is reachable.
+   * Starts the background connection. Resolves true once a ruleset is held.
+   * Resolves false if none arrives within `connectTimeoutMs`, while the SDK
+   * keeps trying in the background, and at once if Ropia refuses the
+   * credential, since retrying cannot help that. It never rejects: an
+   * application starts whether or not Ropia is reachable.
    */
   connect(): Promise<boolean> {
     if (this.#startup !== undefined) return this.#startup;
@@ -82,11 +89,26 @@ export class Ropia {
     return this.#startup;
   }
 
-  /** `fallback` is returned only while the flag is unknown: before the first ruleset, or when the key is not in it. */
+  /**
+   * Whether a flag is on for this context.
+   *
+   * @param key - The flag's key, as the console shows it.
+   * @param context - Facts about the user that rules may match on.
+   * @param whenUnknown - Used only while the flag is unknown: before the first
+   * ruleset arrives, or when the key is not in it.
+   */
   isOn(key: string, context?: Context, whenUnknown = false): boolean {
     return this.isOnDetail(key, context, whenUnknown).value;
   }
 
+  /**
+   * Whether a flag is on, with what decided it.
+   *
+   * Takes the same arguments as {@link isOn}.
+   *
+   * @returns The value, the `reason` behind it, and the `ruleId` and
+   * `variantId` where a rule or an experiment chose it.
+   */
   isOnDetail(key: string, context?: Context, whenUnknown = false): FlagResult {
     const reporter = this.#reporter;
     if (reporter === null || !reporter.active) return this.#flag(key, context, whenUnknown);
@@ -96,6 +118,7 @@ export class Ropia {
     return result;
   }
 
+  /** What {@link isOn} and {@link isOnDetail} share: an unknown key answers `whenUnknown`. */
   #flag(key: string, context: Context | undefined, whenUnknown: boolean): FlagResult {
     return this.#evaluator?.flag(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
   }
@@ -106,6 +129,7 @@ export class Ropia {
     return evaluator === null ? whenUnknown : evaluator.config(key, context, whenUnknown).value;
   }
 
+  /** Takes the same arguments as {@link config}, and also gives the `reason`. */
   configDetail<T>(key: string, whenUnknown: T, context?: Context): ConfigResult<T> {
     return this.#evaluator?.config(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
   }
@@ -116,6 +140,7 @@ export class Ropia {
     return evaluator !== null && evaluator.entitlement(key, context).value;
   }
 
+  /** Takes the same arguments as {@link isAllowed}, and also gives the `reason`. */
   isAllowedDetail(key: string, context?: Context): Result {
     return this.#evaluator?.entitlement(key, context) ?? { value: false, reason: 'NOT_FOUND' };
   }
@@ -132,6 +157,10 @@ export class Ropia {
     return evaluator !== null && evaluator.maintenance(Date.now()).value ? this.#maintenance : NOT_IN_MAINTENANCE;
   }
 
+  /**
+   * A snapshot of the connection and the ruleset now answering evaluations.
+   * Read it for health checks. Evaluation depends on none of it.
+   */
   get status(): RopiaStatus {
     const document = this.#evaluator?.document;
     return {
@@ -152,8 +181,9 @@ export class Ropia {
   }
 
   /**
-   * Reports the evaluations counted so far without waiting for the minute to
-   * end: for a process about to be frozen or stopped. It never rejects.
+   * Reports the evaluations counted so far without waiting for the next
+   * scheduled report: for a process about to be frozen or stopped. It never
+   * rejects.
    */
   flush(): Promise<void> {
     return this.#reporter?.flush() ?? Promise.resolve();
@@ -163,7 +193,7 @@ export class Ropia {
   async close(): Promise<void> {
     this.#closed = true;
     this.#connected = false;
-    // The last counts are sent before the connection is torn down.
+    // Before the abort below, which would cancel the request carrying them.
     if (this.#startup !== undefined && !this.#gaveUp) await this.#reporter?.flush(2_000);
     this.#reporter?.stop();
     this.#lifetime.abort();
@@ -171,16 +201,23 @@ export class Ropia {
     await this.#task;
   }
 
+  /**
+   * Hands a payload to every listener of an event. A listener that throws is
+   * ignored: an application's own logging must not be able to stop the SDK.
+   */
   #emit<E extends keyof RopiaEvents>(event: E, payload: RopiaEvents[E]): void {
     for (const listener of this.#listeners[event]) {
       try {
         listener(payload);
-      } catch {
-        // A listener must not be able to end the connection.
-      }
+      } catch {}
     }
   }
 
+  /**
+   * Takes a new ruleset into use and tells listeners. The maintenance answer is
+   * rebuilt here so {@link maintenance} can hand out a frozen object rather
+   * than building one on every call.
+   */
   #adopt(document: RulesetDocument): void {
     this.#evaluator = new Evaluator(document);
     const { config } = document.maintenanceMode;
@@ -193,12 +230,21 @@ export class Ropia {
     this.#emit('update', { version: document.version, publishedAt: document.publishedAt });
   }
 
+  /**
+   * Records that Ropia answered. `connect()` settles only once a ruleset is
+   * actually held, so a connection that has yet to deliver one is not ready.
+   */
   #online(): void {
     this.#connected = true;
     this.#lastError = null;
     if (this.#evaluator !== null) this.#settle(true);
   }
 
+  /**
+   * Records a failure and tells listeners. A fatal one stops the SDK: the
+   * credential or an option has to change before anything can succeed, so
+   * `connect()` settles false instead of being left pending.
+   */
   #failed(error: RopiaError): void {
     this.#connected = false;
     this.#lastError = error;
