@@ -301,6 +301,28 @@ test('refuses a configuration that cannot work', () => {
   new Ropia({ ...base, baseUrl: 'https://ropia.example.com/gateway/' });
 });
 
+// An application that uses Ropia itself names no address: it is only passed to
+// reach a relay, or a Ropia the customer hosts.
+test('defaults to Ropia without a baseUrl', async () => {
+  const fetches: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    fetches.push(String(input instanceof Request ? input.url : input));
+    throw new Error('offline');
+  }) as typeof fetch;
+  try {
+    const ropia = new Ropia({ clientId: 'a', clientSecret: 'b', app: { name: 's' }, updates: 'poll' });
+    await ropia.connect().catch(() => {});
+    await ropia.close();
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.ok(fetches.length > 0, 'no request was attempted');
+  for (const url of fetches) {
+    assert.ok(url.startsWith('https://api.ropia.co/v1/sdk/'), `went to ${url}`);
+  }
+});
+
 test('reports what it evaluated when it closes, and nothing about who', async () => {
   const targeting = { mode: 'rules', noMatch: 'off', segmentId: null, rules: [{ id: 'rule_pro', match: 'all', name: 'Pro', conditions: [{ attribute: 'user.plan', operator: 'equals', value: 'pro' }] }] };
   server.onStream = (stream, response) => {
