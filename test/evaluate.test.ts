@@ -54,3 +54,60 @@ test('context keys that shadow Object.prototype are not attributes', () => {
   assert.equal(rules('constructor', 'contains', 'Object').flag('f', {}, false).value, false);
   assert.equal(rules('toString', 'not_equals', '').flag('f', undefined, false).value, false);
 });
+
+test('decides a flag that many others depend on once, not once per path to it', () => {
+  // Each flag depends on the two before it, so every one is reachable by many
+  // routes. Walking each route separately doubles the work per flag added;
+  // forty flags that way does not finish in any useful time.
+  const flags = [];
+  for (let i = 0; i < 40; i++) {
+    const f = flag('f' + i, true) as Record<string, unknown>;
+    f['prerequisiteFlagKeys'] = i < 2 ? [] : ['f' + (i - 1), 'f' + (i - 2)];
+    flags.push(f);
+  }
+  const evaluator = new Evaluator(parseDocument(seal(1, { flags })));
+  const context = { userId: 'u_1' };
+
+  const started = performance.now();
+  const result = evaluator.flag('f39', context, false);
+  const took = performance.now() - started;
+
+  assert.equal(result.value, true);
+  assert.ok(took < 100, `a forty-flag dependency graph took ${took.toFixed(1)}ms`);
+});
+
+test('a prerequisite cycle still ends, and is not remembered as an answer', () => {
+  // a depends on b, b depends on a. Whichever is asked for first, the other is
+  // cut off as already being decided, and neither answer may be kept: it is
+  // true of how the flag was reached, not of the context.
+  const a = flag('a', true) as Record<string, unknown>;
+  const b = flag('b', true) as Record<string, unknown>;
+  a['prerequisiteFlagKeys'] = ['b'];
+  b['prerequisiteFlagKeys'] = ['a'];
+  const evaluator = new Evaluator(parseDocument(seal(1, { flags: [a, b] })));
+
+  assert.deepEqual(evaluator.flag('a', {}, false), { value: false, reason: 'PREREQUISITE_FAILED' });
+  assert.deepEqual(evaluator.flag('b', {}, false), { value: false, reason: 'PREREQUISITE_FAILED' });
+});
+
+test('a segment reached twice answers by where it is reached from, not by which came first', () => {
+  // The leaf matches. The root reaches it directly, and again through a chain
+  // one level too long. What was worked out near the top may not be reused
+  // where the way to it is too deep, or the order of the references would
+  // decide the answer.
+  const leaf = { id: 'leaf', referencedSegmentIds: [], rules: [{ id: 's', match: 'all', name: 's',
+    conditions: [{ attribute: 'country', ignoreCase: false, operator: 'equals', value: 'DE' }] }] };
+  const chain: Record<string, unknown>[] = [];
+  for (let i = 1; i <= 9; i++) {
+    chain.push({ id: 'c' + i, referencedSegmentIds: [i === 9 ? 'leaf' : 'c' + (i + 1)], rules: [] });
+  }
+  const answer = (refs: string[]): boolean => {
+    const root = { id: 'root', referencedSegmentIds: refs, rules: [] };
+    const f = { ...(flag('f', true) as object), targeting: { mode: 'segment', noMatch: 'off', rules: [], segmentId: 'root' } };
+    const doc = parseDocument(seal(1, { flags: [f], segments: [root, leaf, ...chain] }));
+    return new Evaluator(doc).flag('f', { country: 'DE' }, false).value;
+  };
+
+  assert.equal(answer(['leaf', 'c1']), false, 'the near reference let the far one through');
+  assert.equal(answer(['c1', 'leaf']), false);
+});

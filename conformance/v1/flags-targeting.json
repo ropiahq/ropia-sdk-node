@@ -747,6 +747,42 @@
           "rules": [],
           "segmentId": "chain-2"
         }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": false,
+        "experiment": null,
+        "flagKey": "depth-near-first",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "depth-near-first"
+        }
+      },
+      {
+        "clientSideEvaluation": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": false,
+        "experiment": null,
+        "flagKey": "depth-far-first",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": {
+          "mode": "segment",
+          "noMatch": "off",
+          "rules": [],
+          "segmentId": "depth-far-first"
+        }
       }
     ],
     "killSwitches": [],
@@ -977,6 +1013,104 @@
             "name": "c"
           }
         ]
+      },
+      {
+        "id": "depth-leaf",
+        "referencedSegmentIds": [],
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "country",
+                "ignoreCase": false,
+                "operator": "equals",
+                "value": "DE"
+              }
+            ],
+            "id": "dl",
+            "match": "all",
+            "name": "dl"
+          }
+        ]
+      },
+      {
+        "id": "depth-near-first",
+        "referencedSegmentIds": [
+          "depth-leaf",
+          "depth-c1"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-far-first",
+        "referencedSegmentIds": [
+          "depth-c1",
+          "depth-leaf"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c1",
+        "referencedSegmentIds": [
+          "depth-c2"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c2",
+        "referencedSegmentIds": [
+          "depth-c3"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c3",
+        "referencedSegmentIds": [
+          "depth-c4"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c4",
+        "referencedSegmentIds": [
+          "depth-c5"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c5",
+        "referencedSegmentIds": [
+          "depth-c6"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c6",
+        "referencedSegmentIds": [
+          "depth-c7"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c7",
+        "referencedSegmentIds": [
+          "depth-c8"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c8",
+        "referencedSegmentIds": [
+          "depth-c9"
+        ],
+        "rules": []
+      },
+      {
+        "id": "depth-c9",
+        "referencedSegmentIds": [
+          "depth-leaf"
+        ],
+        "rules": []
       }
     ],
     "targets": [],
@@ -1700,6 +1834,32 @@
       "key": "segment-depth-11",
       "context": {
         "plan": "pro"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment depth: the near reference first does not let the far one through",
+      "call": "flag",
+      "key": "depth-near-first",
+      "context": {
+        "country": "DE"
+      },
+      "default": false,
+      "expect": {
+        "value": false,
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "name": "segment depth: the far reference first answers the same way",
+      "call": "flag",
+      "key": "depth-far-first",
+      "context": {
+        "country": "DE"
       },
       "default": false,
       "expect": {

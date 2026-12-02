@@ -44,8 +44,18 @@ export interface FlagResult extends Result {
   variantId?: string;
 }
 
+/**
+ * A config value as it is handed out: shared between every caller and frozen
+ * all the way down, so the type says what the object already is. Copy it
+ * before changing it. A number, string or boolean is itself.
+ */
+export type Frozen<T> = T extends (infer E)[] ? readonly Frozen<E>[]
+  : T extends object ? { readonly [K in keyof T]: Frozen<T[K]> }
+  : T;
+
 export interface ConfigResult<T = unknown> {
-  value: T;
+  /** Shared and frozen. Copy it before changing it. */
+  value: Frozen<T>;
   reason: Reason;
 }
 
@@ -144,6 +154,28 @@ class Evaluation {
   readonly #context: Context;
   #paths: Map<string, unknown> | null | undefined;
   #target: string | undefined;
+  /**
+   * What this evaluation has already worked out, so a flag or a segment that
+   * several others depend on is decided once rather than once per path to it.
+   * Both are emptied with the evaluation, because both depend on the context.
+   */
+  readonly #flagMemo = new Map<string, FlagResult>();
+  /**
+   * A segment's answer and how far below it the work actually reached, as a
+   * height rather than an absolute depth. An answer worked out near the top
+   * cannot simply be reused further down: the same subtree would cross the
+   * depth limit there and answer differently. Keeping the height is what lets
+   * the two be told apart.
+   */
+  readonly #segmentMemo = new Map<string, { inIt: boolean; height: number }>();
+  /** The deepest level the subtree being worked out has reached. */
+  #reached = 0;
+  /**
+   * Set while a cycle or the depth limit ended a chain early. Such an answer
+   * depends on how it was reached rather than on the context alone, so it is
+   * returned but never remembered.
+   */
+  #truncated = false;
 
   /**
    * Holds the working state of deciding one evaluation.
@@ -304,8 +336,34 @@ class Evaluation {
    * neither does a chain deeper than ten, which is also what ends a cycle.
    */
   #segment(segmentId: string, depth: number): boolean {
+    // Before anything else, including what was worked out earlier: how deep
+    // this is reads the same whether the answer is new or remembered.
+    if (depth > MAX_SEGMENT_DEPTH) {
+      this.#truncated = true;
+      return false;
+    }
     const s = this.#index.segments.get(segmentId);
-    if (s === undefined || depth > MAX_SEGMENT_DEPTH) return false;
+    if (s === undefined) return false;
+    const remembered = this.#segmentMemo.get(segmentId);
+    if (remembered !== undefined && depth + remembered.height <= MAX_SEGMENT_DEPTH) {
+      this.#reached = Math.max(this.#reached, depth + remembered.height);
+      return remembered.inIt;
+    }
+    const truncatedAbove = this.#truncated;
+    const reachedAbove = this.#reached;
+    this.#truncated = false;
+    this.#reached = depth;
+    const inIt = this.#segmentBody(s, depth);
+    const height = this.#reached - depth;
+    const truncatedHere = this.#truncated;
+    this.#truncated = truncatedAbove || truncatedHere;
+    this.#reached = Math.max(reachedAbove, this.#reached);
+    if (!truncatedHere) this.#segmentMemo.set(segmentId, { inIt, height });
+    return inIt;
+  }
+
+  /** The body of {@link #segment}, with the remembering left to its caller. */
+  #segmentBody(s: Segment, depth: number): boolean {
     let local = s.rules.length === 0 && s.referencedSegmentIds.length > 0;
     for (const r of s.rules) {
       if (this.#rule(r)) {
@@ -348,11 +406,20 @@ class Evaluation {
   flag(key: string, fallback: boolean, visiting: Set<string> | undefined): FlagResult {
     const f = this.#index.flags.get(key);
     if (f === undefined) return { value: fallback, reason: 'NOT_FOUND' };
+    const remembered = this.#flagMemo.get(key);
+    if (remembered !== undefined) return remembered;
+    const truncatedAbove = this.#truncated;
+    this.#truncated = false;
+    let result: FlagResult;
     try {
-      return this.#resolve(f, visiting);
+      result = this.#resolve(f, visiting);
     } catch {
-      return { value: f.defaultFallback === 'on', reason: 'ERROR' };
+      result = { value: f.defaultFallback === 'on', reason: 'ERROR' };
     }
+    const truncatedHere = this.#truncated;
+    this.#truncated = truncatedAbove || truncatedHere;
+    if (!truncatedHere) this.#flagMemo.set(key, result);
+    return result;
   }
 
   /**
@@ -384,7 +451,11 @@ class Evaluation {
     visiting.add(f.flagKey);
     try {
       for (const prerequisite of f.prerequisiteFlagKeys) {
-        if (visiting.has(prerequisite) || !this.flag(prerequisite, false, visiting).value) {
+        if (visiting.has(prerequisite)) {
+          this.#truncated = true;
+          return { value: false, reason: 'PREREQUISITE_FAILED' };
+        }
+        if (!this.flag(prerequisite, false, visiting).value) {
           return { value: false, reason: 'PREREQUISITE_FAILED' };
         }
       }
@@ -545,26 +616,29 @@ export class Evaluator {
    * Who an EXPERIMENT result was assigned to: the flag's exposure unit and the
    * context's id for it. Undefined when the flag has no experiment.
    */
-  exposure(key: string, context: Context | null | undefined): { unit: string; subjectId: string } | undefined {
-    const unit = this.flags.get(key)?.experiment?.exposureUnit;
-    if (unit === undefined) return undefined;
-    const subjectId = new Evaluation(this, context).subject(unit);
-    return subjectId === undefined ? undefined : { unit, subjectId };
+  exposure(key: string, context: Context | null | undefined): { unit: string; subjectId: string; runId: string } | undefined {
+    const experiment = this.flags.get(key)?.experiment;
+    if (experiment === undefined || experiment === null) return undefined;
+    const subjectId = new Evaluation(this, context).subject(experiment.exposureUnit);
+    if (subjectId === undefined) return undefined;
+    // Which run of the experiment this was. A report may wait a day to be
+    // delivered, and another run can be live on this flag by then.
+    return { unit: experiment.exposureUnit, subjectId, runId: experiment.runId ?? '' };
   }
 
   /** A config's value for the context's target, or `fallback` when the config is not in the document. */
   config<T>(key: string, context: Context | null | undefined, fallback: T): ConfigResult<T> {
     const c = this.#configs.get(key);
-    if (c === undefined) return { value: fallback, reason: 'NOT_FOUND' };
+    if (c === undefined) return { value: fallback as Frozen<T>, reason: 'NOT_FOUND' };
     if (c.overrides.length > 0) {
       const targetId = new Evaluation(this, context).targetId();
       if (targetId !== '') {
         for (const override of c.overrides) {
-          if (override.targetId === targetId) return { value: override.value as T, reason: 'TARGET_OVERRIDE' };
+          if (override.targetId === targetId) return { value: override.value as Frozen<T>, reason: 'TARGET_OVERRIDE' };
         }
       }
     }
-    return { value: c.value as T, reason: 'ENVIRONMENT_DEFAULT' };
+    return { value: c.value as Frozen<T>, reason: 'ENVIRONMENT_DEFAULT' };
   }
 
   /**
