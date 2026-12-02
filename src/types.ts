@@ -70,6 +70,16 @@ export interface RopiaOptions {
    * identifies your end users. Turn it on only if you may share those ids.
    */
   recordExperimentAssignments?: boolean;
+  /**
+   * Also report the names and types of the attributes your contexts carry, so
+   * the console can tell you a rule is matching on something nothing sends.
+   * Off by default: a context key is a name to the application that wrote it
+   * and an identifier to anything that reads it, and
+   * `{ members: { 'alice@example.com': true } }` is an ordinary shape. Nothing
+   * can tell the two apart, so this is yours to turn on once you know your own
+   * keys are not your users.
+   */
+  reportAttributeNames?: boolean;
   /** Send the credential over plain HTTP to a host that is not this machine. */
   allowInsecureHttp?: boolean;
 }

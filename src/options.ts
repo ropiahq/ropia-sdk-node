@@ -18,6 +18,8 @@ export interface Settled {
   headers: Record<string, string>;
   reportUsage: boolean;
   recordAssignments: boolean;
+  /** Whether to gather the names of the attributes contexts carry. */
+  reportAttributeNames: boolean;
   stream: boolean;
   pollInterval: number;
   connectTimeout: number;
@@ -85,6 +87,7 @@ export function settle(options: RopiaOptions): Settled {
     headers,
     reportUsage: options.reportUsage !== false,
     recordAssignments: options.recordExperimentAssignments === true,
+    reportAttributeNames: options.reportAttributeNames === true,
     stream: options.updates !== 'poll',
     pollInterval: duration(options.pollIntervalMs, 30_000, 'pollIntervalMs'),
     connectTimeout: duration(options.connectTimeoutMs, 5_000, 'connectTimeoutMs'),
