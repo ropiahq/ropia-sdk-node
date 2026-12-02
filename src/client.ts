@@ -1,10 +1,13 @@
 import type { RulesetDocument } from './document.ts';
-import { Evaluator, type ConfigResult, type FlagResult, type Result } from './evaluate.ts';
+import { Evaluator, type ConfigResult, type FlagResult, type Frozen, type Result } from './evaluate.ts';
 import { Reporter } from './reporter.ts';
 import { RopiaError } from './errors.ts';
 import { settle } from './options.ts';
 import { Feed } from './feed.ts';
 import type { Context, Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
+
+/** How long closing waits for the last report before giving up on it. */
+const CLOSE_REPORT_MS = 2_000;
 
 const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, message: '', httpResponse: '', retryAfterSeconds: 0 });
 
@@ -22,9 +25,17 @@ export class Ropia {
   readonly #connectTimeout: number;
 
   readonly #lifetime = new AbortController();
+  /**
+   * Ends the feed on its own, before the last report is sent. They cannot
+   * share one: closing has to stop rulesets being taken into use at once,
+   * while the report that follows still needs a live request to go out on.
+   */
+  readonly #feedLifetime = new AbortController();
   readonly #feed: Feed;
   #task: Promise<void> | undefined;
   #startup: Promise<boolean> | undefined;
+  /** The one shutdown, so every caller waits for the same work to finish. */
+  #shutdown: Promise<void> | undefined;
   #settle: (ready: boolean) => void = () => {};
   #connected = false;
   #gaveUp = false;
@@ -46,7 +57,7 @@ export class Ropia {
   constructor(options: RopiaOptions) {
     const settled = settle(options);
     this.#connectTimeout = settled.connectTimeout;
-    this.#feed = new Feed(settled, this.#lifetime.signal, {
+    this.#feed = new Feed(settled, this.#feedLifetime.signal, {
       closed: () => this.#closed,
       held: () => this.#evaluator?.document,
       adopt: document => this.#adopt(document),
@@ -60,6 +71,7 @@ export class Ropia {
         headers: settled.headers,
         signal: this.#lifetime.signal,
         recordAssignments: settled.recordAssignments,
+        reportAttributeNames: settled.reportAttributeNames,
         version: () => this.#evaluator?.document.version ?? null,
         exposure: (key, context) => this.#evaluator?.exposure(key, context),
       });
@@ -114,7 +126,13 @@ export class Ropia {
     if (reporter === null || !reporter.active) return this.#flag(key, context, whenUnknown);
     const started = performance.now();
     const result = this.#flag(key, context, whenUnknown);
-    reporter.observe(key, result, (performance.now() - started) * 1000, context);
+    // Counting must never be the reason an evaluation fails. The decision is
+    // already made by here, so a report that cannot be made is dropped.
+    try {
+      reporter.observe(key, result, (performance.now() - started) * 1000, context);
+    } catch {
+      // Nothing to do and nothing to say: the caller asked about a flag.
+    }
     return result;
   }
 
@@ -124,25 +142,41 @@ export class Ropia {
   }
 
   /** The value is shared and frozen; copy it before changing it. */
-  config<T>(key: string, whenUnknown: T, context?: Context): T {
-    const evaluator = this.#evaluator;
-    return evaluator === null ? whenUnknown : evaluator.config(key, context, whenUnknown).value;
+  config<T>(key: string, whenUnknown: T, context?: Context): Frozen<T> {
+    return this.configDetail(key, whenUnknown, context).value;
   }
 
   /** Takes the same arguments as {@link config}, and also gives the `reason`. */
   configDetail<T>(key: string, whenUnknown: T, context?: Context): ConfigResult<T> {
-    return this.#evaluator?.config(key, context, whenUnknown) ?? { value: whenUnknown, reason: 'NOT_FOUND' };
+    const evaluator = this.#evaluator;
+    if (evaluator === null) return { value: whenUnknown as Frozen<T>, reason: 'NOT_FOUND' };
+    // A context is the application's own object and may do anything when it is
+    // read. Answering what the caller said to answer while unknown is always
+    // better than throwing into a request that was about something else.
+    try {
+      return evaluator.config(key, context, whenUnknown);
+    } catch {
+      return { value: whenUnknown as Frozen<T>, reason: 'ERROR' };
+    }
   }
 
   /** Denied while unknown. */
   isAllowed(key: string, context?: Context): boolean {
-    const evaluator = this.#evaluator;
-    return evaluator !== null && evaluator.entitlement(key, context).value;
+    return this.isAllowedDetail(key, context).value;
   }
 
   /** Takes the same arguments as {@link isAllowed}, and also gives the `reason`. */
   isAllowedDetail(key: string, context?: Context): Result {
-    return this.#evaluator?.entitlement(key, context) ?? { value: false, reason: 'NOT_FOUND' };
+    const evaluator = this.#evaluator;
+    if (evaluator === null) return { value: false, reason: 'NOT_FOUND' };
+    // As in {@link configDetail}: a context that throws when it is read must
+    // not throw out of here. An entitlement that cannot be decided is denied,
+    // which is what an unknown one already answers.
+    try {
+      return evaluator.entitlement(key, context);
+    } catch {
+      return { value: false, reason: 'ERROR' };
+    }
   }
 
   /** True only while the kill switch is known and triggered: an unknown switch lets the path run. */
@@ -191,15 +225,39 @@ export class Ropia {
 
   /** Ends the connection and its timers. The last ruleset keeps answering evaluations. */
   async close(): Promise<void> {
+    // One shutdown, however many callers. Returning early to a second caller
+    // told it the client was closed while the first was still draining.
+    return (this.#shutdown ??= this.#shutDown());
+  }
+
+  /**
+   * Stops the feed, makes one attempt at the last report within a deadline,
+   * and releases everything.
+   *
+   * It cannot promise the report arrives: the endpoint may be unreachable.
+   * What it promises is that it tries for no longer than the deadline, that
+   * nothing is taken into use once it starts, and that the ruleset already
+   * held keeps answering afterwards.
+   */
+  async #shutDown(): Promise<void> {
     this.#closed = true;
     this.#connected = false;
-    // Before the abort below, which would cancel the request carrying them.
-    if (this.#startup !== undefined && !this.#gaveUp) await this.#reporter?.flush(2_000);
+    // At once, so nothing is taken into use while this client is closing.
+    this.#feedLifetime.abort();
+    if (this.#startup !== undefined && !this.#gaveUp) {
+      const sent = this.#reporter?.flush(CLOSE_REPORT_MS);
+      if (sent !== undefined) {
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([sent, new Promise<void>(resolve => (timer = setTimeout(resolve, CLOSE_REPORT_MS)))]);
+        clearTimeout(timer);
+      }
+    }
     this.#reporter?.stop();
     this.#lifetime.abort();
     this.#settle(false);
     await this.#task;
   }
+
 
   /**
    * Hands a payload to every listener of an event. A listener that throws is
@@ -219,14 +277,20 @@ export class Ropia {
    * than building one on every call.
    */
   #adopt(document: RulesetDocument): void {
-    this.#evaluator = new Evaluator(document);
+    // Everything the new ruleset needs is built before any of it is put in
+    // place. A document that cannot be built throws here with the ruleset
+    // already in use untouched, rather than leaving a new evaluator beside a
+    // maintenance answer from the one before it.
+    const evaluator = new Evaluator(document);
     const { config } = document.maintenanceMode;
-    this.#maintenance = Object.freeze({
+    const maintenance = Object.freeze({
       refuseRequests: true,
       message: config.maintenanceMessage,
       httpResponse: config.httpResponse,
       retryAfterSeconds: config.retryAfterSeconds,
     });
+    this.#evaluator = evaluator;
+    this.#maintenance = maintenance;
     this.#emit('update', { version: document.version, publishedAt: document.publishedAt });
   }
 

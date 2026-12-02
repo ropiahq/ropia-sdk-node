@@ -59,6 +59,10 @@ test('connect resolves false when Ropia is unreachable and the SDK keeps trying'
     FakeRopia.open(response);
     stream.send('ruleset', seal(1, { flags: [flag('checkout', true)] }), 1);
   };
+  // Unreachable means unreachable: the plain fetch the SDK falls back to
+  // after repeated stream failures must not answer either, or the error it
+  // reports is that answer rather than the network.
+  fake.server.onFetch = (_, response) => void response.destroy();
   const ropia = fake.client({ connectTimeoutMs: 50 });
   assert.equal(await ropia.connect(), false);
   assert.equal(ropia.status.lastError?.code, 'NETWORK');
