@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Recorder } from '../src/telemetry.ts';
 
 test('sorts latencies into the fifteen buckets', () => {
-  const recorder = new Recorder(0);
+  const recorder = new Recorder(0, true);
   for (const micros of [0, 5, 5.1, 10, 999, 1000, 1001, 100000, 100001, 5e6]) {
     recorder.record('f', { value: true, reason: 'ELIGIBLE' }, micros, undefined);
   }
@@ -31,7 +31,7 @@ test('a window is never empty, never longer than ten minutes, and starts where t
 });
 
 test('bounds what one window can hold', () => {
-  const recorder = new Recorder(0);
+  const recorder = new Recorder(0, true);
   const wide: Record<string, number> = {};
   for (let i = 0; i < 300; i++) wide['attribute' + i] = i;
   for (let i = 0; i < 10_500; i++) recorder.record('flag-' + i, { value: true, reason: 'NOT_FOUND' }, 1, wide);

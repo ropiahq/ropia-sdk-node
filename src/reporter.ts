@@ -25,10 +25,12 @@ export interface ReporterOptions {
   signal: AbortSignal;
   /** Whether to send which subject received which variant, which carries end-user ids. */
   recordAssignments: boolean;
+  /** Whether to send the names of the attributes contexts carried, which can themselves be end-user ids. */
+  reportAttributeNames: boolean;
   /** The ruleset version a batch was counted against, or null before the first one. */
   version: () => number | null;
   /** Which subject an experiment assigned by, when assignments are reported. */
-  exposure: (key: string, context?: Context) => { unit: string; subjectId: string } | undefined;
+  exposure: (key: string, context?: Context) => { unit: string; subjectId: string; runId: string } | undefined;
 }
 
 /**
@@ -39,13 +41,19 @@ export interface ReporterOptions {
 export class Reporter {
   readonly #options: ReporterOptions;
   #recorder: Recorder | null;
+  /** The ruleset version the open window's counts were produced by. */
+  #counting: number | null;
   #pending: { batch: Batch; at: number }[] = [];
   #sending: Promise<void> | undefined;
+  /** The one turn allowed to wait behind the one running. */
+  #queued: Promise<void> | undefined;
+  #stopped = false;
   #timer: NodeJS.Timeout | undefined;
 
   constructor(options: ReporterOptions) {
     this.#options = options;
-    this.#recorder = new Recorder(Date.now());
+    this.#recorder = new Recorder(Date.now(), options.reportAttributeNames);
+    this.#counting = options.version();
   }
 
   /** True while counts are still being gathered. */
@@ -67,23 +75,101 @@ export class Reporter {
 
   /** Counts one evaluation, and sends early if the window is full. */
   observe(key: string, result: FlagResult, micros: number, context?: Context): void {
+    if (this.#recorder === null) return;
+    // A batch says which rules produced its counts, so the window has to end
+    // where the rules changed. Waiting until the next report would put both
+    // sides of a change under whichever version happened to be current by
+    // then. Closing it is a few map handovers and no network, so it is safe
+    // to do on the path of an evaluation; sending stays asynchronous.
+    const version = this.#options.version();
+    if (version !== this.#counting) this.#rotate(version);
     const recorder = this.#recorder;
     if (recorder === null) return;
     recorder.record(key, result, micros, context);
     if (this.#options.recordAssignments && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
       const exposure = this.#options.exposure(key, context);
-      if (exposure !== undefined) recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now());
+      // No run to name, no record. A report can be held for a day, by which
+      // time the experiment it belongs to may have ended and another started
+      // on the same flag; without a run id Ropia could only file it against
+      // whichever is live when it lands. An assignment counted in the wrong
+      // experiment is worse than one not counted at all, and it cannot be
+      // undone afterwards. The assignment itself still happens: the user sees
+      // their variant, only the record is withheld.
+      if (exposure !== undefined && exposure.runId !== '') {
+        recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now(), exposure.runId);
+      }
     }
     if (recorder.full) void this.flush();
   }
 
-  /** Sends what was counted since the last report, and anything still waiting. It never rejects. */
+  /**
+   * Sends what was counted since the last report, and anything still waiting.
+   * It never rejects.
+   *
+   * At most one turn waits behind the one running. A caller that arrives while
+   * that turn is waiting shares it: the turn has not started, so everything
+   * counted by the time it does is in it. Giving every caller a turn of its
+   * own grew the queue once per evaluation, since a full window asks for a
+   * report on every check; handing back the running turn instead would settle
+   * before this caller's own counts were ever taken.
+   */
   flush(timeoutMs = REPORT_TIMEOUT_MS): Promise<void> {
-    return (this.#sending ??= this.#send(timeoutMs).finally(() => (this.#sending = undefined)));
+    if (this.#stopped) return Promise.resolve();
+    if (this.#sending === undefined) return this.#start(timeoutMs);
+    this.#queued ??= this.#sending.then(() => {
+      this.#queued = undefined;
+      return this.#start(timeoutMs);
+    });
+    return this.#queued;
+  }
+
+  /**
+   * Ends the open window where the rules changed and begins one for the new
+   * version. The counts taken so far keep the version that produced them.
+   *
+   * @param version - The ruleset version counts from now on belong to.
+   */
+  #rotate(version: number | null): void {
+    const recorder = this.#recorder;
+    if (recorder !== null) {
+      const now = Date.now();
+      const batch = recorder.take(now, this.#counting);
+      if (batch !== undefined) this.#keep(batch, now);
+      this.#recorder = new Recorder(now, this.#options.reportAttributeNames);
+    }
+    this.#counting = version;
+  }
+
+  /** Holds a finished batch for sending, dropping the oldest once there are too many. */
+  #keep(batch: Batch, now: number): void {
+    this.#pending.push({ batch, at: now });
+    this.#prune(now);
+  }
+
+  /** Drops batches older or more numerous than the SDK will hold on to. */
+  #prune(now: number): void {
+    for (;;) {
+      const oldest = this.#pending[0];
+      if (oldest === undefined) break;
+      if (this.#pending.length <= MAX_PENDING && now - oldest.at <= PENDING_FOR_MS) break;
+      this.#pending.shift();
+    }
+  }
+
+  /** Begins a turn and remembers it as the one running. */
+  #start(timeoutMs: number): Promise<void> {
+    if (this.#stopped) return Promise.resolve();
+    const turn: Promise<void> = this.#send(timeoutMs).finally(() => {
+      if (this.#sending === turn) this.#sending = undefined;
+    });
+    this.#sending = turn;
+    return turn;
   }
 
   /** Stops counting and reporting. Anything not yet sent is dropped. */
   stop(): void {
+    // Before the rest, so a turn still waiting cannot start a request.
+    this.#stopped = true;
     clearInterval(this.#timer);
     this.#recorder = null;
     this.#pending = [];
@@ -101,14 +187,12 @@ export class Reporter {
    */
   async #send(timeoutMs: number): Promise<void> {
     const now = Date.now();
-    const batch = this.#recorder?.take(now, this.#options.version());
-    if (batch !== undefined) this.#pending.push({ batch, at: now });
-    for (;;) {
-      const oldest = this.#pending[0];
-      if (oldest === undefined) break;
-      if (this.#pending.length <= MAX_PENDING && now - oldest.at <= PENDING_FOR_MS) break;
-      this.#pending.shift();
-    }
+    // The open window's counts belong to the version that produced them, not
+    // to whichever one is current now: a change since then already closed a
+    // window of its own.
+    const batch = this.#recorder?.take(now, this.#counting);
+    if (batch !== undefined) this.#keep(batch, now);
+    else this.#prune(now);
     for (;;) {
       const next = this.#pending[0];
       if (next === undefined) break;
@@ -132,7 +216,13 @@ export class Reporter {
       }
       // Sent again later, under the same id, only when it may yet be accepted.
       if (status === 429 || status >= 500) return;
-      this.#pending.shift();
+      // The one that was sent, not whichever is first now. A ruleset change
+      // while this request was in flight can add batches and drop the oldest
+      // to stay inside the retention limit, and that oldest can be this one:
+      // taking the front of the queue would then throw away a batch nobody
+      // has tried to send.
+      const sent = this.#pending.indexOf(next);
+      if (sent !== -1) this.#pending.splice(sent, 1);
       if (status === 401 || status === 403) this.stop();
     }
   }
