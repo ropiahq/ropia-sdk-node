@@ -47,6 +47,12 @@ throws, so your app starts either way.
 Call `await ropia.close()` when your app shuts down. The open connection keeps
 the process alive until then.
 
+Closing stops updates at once, then makes one attempt at a last report and
+gives it two seconds. It cannot promise that report arrives — Ropia may be
+unreachable — only that it does not hold your process up longer than that.
+Calling `close()` again waits for the same shutdown rather than returning
+early. Checks still answer afterwards, from the rules already held.
+
 ## Ask it wherever your app decides something
 
 ```ts
@@ -82,13 +88,32 @@ if (maintenance.refuseRequests) {
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse requests |
 
 The answer is unknown in two cases: no rules have arrived yet, or the key is
-not in them. Once the rules hold a key, `whenUnknown` is never used.
+not in them. In both the `reason` is `NOT_FOUND`.
+
+There is a third case, and it is not the same thing. A context is your own
+object, and reading it can fail: a getter that throws, a proxy that refuses.
+No call here throws that back at you, because the request it is part of was
+about something else. A flag then answers the fallback you set in the console,
+and a config or an entitlement answers your `whenUnknown`, because neither has
+a fallback of its own. The `reason` is `ERROR`, which is how you tell this
+apart from a key Ropia has never heard of.
 
 `isOnDetail`, `configDetail` and `isAllowedDetail` take the same arguments.
 They also give you the `reason`, and for flags the `ruleId` and `variantId`
 that decided it.
 
-Config values are shared and frozen. Copy one before you change it.
+Config values are shared and frozen, and typed that way: the type you get
+back is read-only all the way down. Copy one before you change it.
+
+The type parameter on `config` is your assertion about a value Ropia holds,
+not a promise this SDK checks. `config('limit', 25)` says you expect a number
+and types the result as one; if the console holds a string there, you get the
+string. Nothing validates the value against the shape of your fallback,
+because a key the ruleset knows never falls back — see the `reason` if you
+need to tell the cases apart.
+
+`isAllowed` has no fallback argument of its own. An entitlement that cannot be
+decided, or that Ropia has never heard of, is denied.
 
 ## The facts your app sends
 
@@ -130,17 +155,54 @@ A flag that needs an id your context does not carry is off, with the reason
   wait is a random time between zero and a ceiling that starts at one second
   and doubles after every failure, up to sixty seconds, so a fleet that lost
   the same server does not all come back at once. A `Retry-After` from Ropia
-  is used instead when it sends one.
+  is a floor rather than an instruction to return at that exact moment: the
+  SDK waits at least that long, and spreads arrivals over the first second
+  after it.
 - After three failed connections in a row it also tries a plain fetch, in case
-  something on the network path does not pass streams.
+  something on the network path does not pass streams. The fetch waits its
+  turn in the same schedule, and a delay it is given holds up whatever is
+  tried next, stream or fetch alike.
+- A connection has to carry for thirty seconds before the waits start again
+  from the beginning. A stream that opens, says nothing is new and closes is
+  not a working connection, and must not reset the backoff every time.
 - Maintenance mode that is set to end at a certain time ends on the SDK's own
   clock. A process that lost its connection does not stay in maintenance.
 - A credential that is refused, turned off for good, replaced or expired stops
   the SDK. `status.gaveUp` turns `true`, and it keeps answering from the rules
   it holds. Give the process a working credential and restart it.
 
-Every set of rules is checked against its checksum and schema version before
+A whole set of rules is checked against its checksum and schema version before
 it replaces the one in use. One that fails is dropped and fetched again.
+
+A patch is not checked the same way. The document a patch makes was never
+received whole, so there is nothing to take a checksum over. Two things stand
+in for it.
+
+First, every patch says which document it was worked out from. A patch for
+any other document is refused, and the whole thing is fetched instead.
+
+Second, after twenty changes have been taken as patches, the SDK tries to
+fetch the published document and check that what it is holding says the same
+thing. If it does, nothing happens and the count starts again. If it does not,
+the published one replaces what was held, and you get an `error` with the code
+`RULESET_DIVERGED` saying so.
+
+**This is an attempt, not a bound.** Twenty is when the SDK starts trying, not
+how far wrong it can go. Until a check succeeds, what the patches built is
+unverified, and there is no fixed limit on how long that lasts:
+
+- a wrong patch followed by no further changes is never checked, because
+  nothing triggers the next attempt;
+- a Ropia with nothing published, one whose publishing lags, or one that
+  cannot be reached gives the SDK nothing to check against, and the attempts
+  keep failing;
+- failed attempts wait longer each time before trying again, so they do not
+  ask on every change.
+
+What you get is best effort: a patch is believed, and the SDK keeps trying to
+find out whether it should have been. The alternative is to send the whole
+document every time, which costs more and is what the SDK already does when it
+cannot patch.
 
 ## How changes reach your app
 
@@ -181,19 +243,42 @@ the SDK tells Ropia how your flags were checked. The console uses this to show
 how often each flag was checked, how long checks took, and when a flag was
 last used. It sends:
 
-- for each flag, outcome, reason and rule: a count and a timing histogram;
-- the names and types of the attributes your app sent, taken from the first
-  1,000 contexts in each report.
+- for each flag, outcome, reason and rule: a count and a timing histogram.
 
-It never sends an attribute's value, a user id or a customer id.
+That is all, and it carries nothing about who. No attribute value, no key from
+your context, no user id and no customer id leaves the process.
 
-Experiments are the one exception, and you choose it. With
+There are two things you can add to it, and both are yours to turn on.
+
+With `reportAttributeNames: true` the SDK also sends the names and types of
+the attributes your contexts carry, taken from the first 1,000 contexts in
+each report, never their values. The console uses them to tell you a rule is
+matching on something nothing sends. It is off by default because a key in
+your context is a name to the code that wrote it and an identifier to anything
+that reads it: `{ members: { 'alice@example.com': true } }` is an ordinary
+shape, and that key is a person. Nothing can tell the two apart, and how often
+a key turns up does not say either, so this is yours to turn on once you know
+your own keys are not your users.
+
+With
 `recordExperimentAssignments: true` the SDK also reports which user got which
 variant, so the console can show and export an experiment's results. That
 sends the `userId`, `sessionId` or `targetId` the experiment splits by, and
 only for flags running an experiment. These identify your own users, so turn
 this on only if you may share them with Ropia. Ropia keeps these records from
 Production only, and deletes them 90 days after the experiment ends.
+
+Each record says which run of the experiment it belongs to. A report can be
+held for up to a day when Ropia cannot be reached, and by then you may have
+stopped one experiment on that flag and started another. The run it names is
+the run it is counted in, so a late report never lands in the wrong
+experiment's results.
+
+If the rules your app is holding do not name a run — which only happens with a
+Ropia older than this SDK — no assignment record is sent for that flag at all.
+The experiment still runs and your users still get their variants; what is
+withheld is only the record, because there would be no way to tell which run
+it belonged to once it arrived. The console shows no results for such a run.
 
 A report that cannot be delivered is retried for up to 24 hours. Reporting
 never slows down or fails a check.
@@ -217,6 +302,7 @@ never slows down or fails a check.
 | `idleTimeoutMs` | `45000` | A connection silent this long is reopened. Ropia writes to it every 15 seconds. |
 | `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | How long the SDK waits between reconnections, at least and at most. |
 | `reportUsage` | `true` | Send the counts described above. |
+| `reportAttributeNames` | `false` | Also send the names and types of your context's attributes, never their values. Off by default: a context key can itself be a person. |
 | `recordExperimentAssignments` | `false` | Also send which user got which variant. This carries your users' ids. |
 
 ## Not built yet

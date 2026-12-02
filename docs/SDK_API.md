@@ -3,11 +3,12 @@
 The contract every Ropia SDK follows, whatever the language. `@ropia/node` is
 the reference: when this document and that SDK disagree, fix one of them.
 
-The rule behind all of it: a developer reading a line of Ropia code should
-understand it without looking anything up. It should read like English.
+The owner's rule, set on 2026-11-22 after reading the Node SDK: a developer
+reading a line of Ropia code should understand it without looking anything up.
+It should read like English.
 
-`conformance/v1` is the other half of the contract. This document governs what
-the API is called; that suite governs what it answers.
+`sdk-conformance/` is the other half of the contract. This document governs
+what the API is called; the suite governs what it answers.
 
 ## The test for every name
 
@@ -35,6 +36,13 @@ if (ropia.isOn('harbour-map', ctx))   // right
    reader could say which was which.
 5. **Required arguments come first, optional ones last.** No caller should
    ever have to write `undefined` to reach a later argument.
+
+   `isOn(key, context?, whenUnknown = false)` is the one exception, and it is
+   deliberate. Reaching `whenUnknown` without a context means writing
+   `isOn('f', undefined, true)`. The alternative orders are worse: putting
+   `whenUnknown` second would make every ordinary call carry it, and nearly
+   every call passes a context. The exception is written here rather than
+   fixed, because the cure costs more than the fault in all three SDKs.
 6. **A choice between two named modes is a string, not a boolean.**
    `updates: 'stream' | 'poll'`, not `stream: true`. A boolean option is only
    for on and off.
@@ -51,6 +59,20 @@ if (ropia.isOn('harbour-map', ctx))   // right
     relay or a Ropia they host themselves. No SDK hardcodes any other
     address: where rulesets are downloaded from is whatever
     `/v1/sdk/delivery` answers, so the CDN can move without an SDK release.
+12. **An assignment record names the run it happened in, or it is not sent.**
+    Every SDK reads `experiment.runId` from the ruleset and sends it back with
+    the exposure. Where the ruleset does not carry one, the SDK still assigns
+    the variant and still answers with it, and sends no exposure record for
+    that flag. A report may be retried for 24 hours, by which time one run on
+    a flag can have ended and another begun; without the run named, Ropia can
+    only file it against whichever is live when it lands, and that cannot be
+    undone afterwards. No SDK may send an assignment Ropia would have to
+    guess the owner of.
+13. **A batch of counts names the ruleset version that produced them.** When
+    the ruleset changes, the SDK closes the window it was counting into and
+    starts a new one, rather than labelling everything with whichever version
+    is current when the report is sent. The close is synchronous with the
+    change; sending stays asynchronous.
 
 ## The context is facts, never instructions
 
@@ -103,6 +125,14 @@ Each of the first three has a `…Detail` twin taking the same arguments and
 returning the value plus its reason: `isOnDetail`, `configDetail`,
 `isAllowedDetail`.
 
+`isAllowed` takes no fallback of its own: an entitlement that is unknown, or
+that cannot be decided, is denied in every SDK.
+
+The type a caller gives `config` is an assertion about a value the console
+holds, never something an SDK checks against what arrives. A config value is
+handed out shared and frozen, and is typed read-only wherever the language can
+say so.
+
 **Use `isOnDetail` for a flag behind an experiment.** `isOn` returns a
 boolean and nothing else, so a call site cannot tell an experiment from a
 rollout, and the same line of code is correct for both. That is right for a
@@ -120,8 +150,17 @@ This also gives a caller the mechanism it may want to name at the call site,
 reported from the evaluation that just ran rather than asserted by the
 application. See "The context is facts, never instructions".
 
-"Unknown" means no ruleset has arrived, or the key is not in it. `whenUnknown`
-is never used for a key the ruleset knows.
+"Unknown" means no ruleset has arrived, or the key is not in it. The reason is
+`NOT_FOUND`, and this is the only case `whenUnknown` answers for a key the
+ruleset knows nothing about.
+
+An evaluation that cannot be made is a different case and must not be reported
+as the first one. A context belongs to the application and reading it can
+fail. No call in this surface throws that back at the caller: a flag answers
+the fallback configured for it in the console, and a config or an entitlement
+answers `whenUnknown`, since neither has a fallback of its own. The reason is
+`ERROR` in every SDK, which is what tells a caller the difference between a
+key Ropia does not know and one it could not decide.
 
 ### Options
 
@@ -131,8 +170,9 @@ is never used for a key the ruleset knows.
 | `clientId`, `clientSecret` | how this app signs in |
 | `app.name` | your application's name, as the console shows it |
 | `app.instanceId`, `app.instanceName`, `app.region` | this one running copy |
-| `updates` | `'stream'` (the default) or `'poll'` |
+| `updates` | `'stream'` or `'poll'`. The default is whichever the language can actually hold: `'stream'` where a process outlives a request, `'poll'` where it does not, as in PHP-FPM |
 | `reportUsage` | report how often each flag was checked. On by default |
+| `reportAttributeNames` | report the names and types of the attributes contexts carry, never their values. Off by default, because a context key can itself be an end-user id |
 | `recordExperimentAssignments` | report which subject got which variant. Off by default, because it carries end-user ids |
 
 ### Status
