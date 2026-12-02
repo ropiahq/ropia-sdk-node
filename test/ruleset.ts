@@ -22,6 +22,8 @@ export interface Content {
   configs?: unknown[];
   entitlements?: unknown[];
   killSwitches?: unknown[];
+  segments?: unknown[];
+  targets?: unknown[];
   maintenanceMode?: unknown;
 }
 
