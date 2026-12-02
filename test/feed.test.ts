@@ -114,9 +114,27 @@ test('falls back to the plain fetch while streams keep failing', async () => {
   fake.server.onStream = (_, response) => void response.destroy();
   fake.server.onFetch = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json', ETag: '"6"' }).end(seal(6, { flags: [flag('checkout', true)] }));
   const ropia = fake.client();
-  await until(() => { void ropia.connect(); return ropia.isOn('checkout'); }, 'the fetched ruleset');
+  assert.equal(await ropia.connect(), true, 'a ruleset arrived, so the client is ready');
+  assert.ok(ropia.isOn('checkout'));
   assert.ok(fake.server.streams.length >= 3);
-  assert.equal(ropia.status.connected, false);
+  // A ruleset that arrived is a ruleset that arrived, however it came. Saying
+  // otherwise left a process holding rules while reporting it had none.
+  assert.equal(ropia.status.connected, true);
+});
+
+test('stops when the fallback fetch is told the credential is no good', async () => {
+  fake.server.onStream = (_, response) => void response.destroy();
+  fake.server.onFetch = (_, response) =>
+    response.writeHead(401, { 'Content-Type': 'application/json' })
+      .end('{"error":{"code":"CREDENTIAL_INVALID","message":"no"}}');
+  const ropia = fake.client();
+  assert.equal(await ropia.connect(), false);
+  // Swallowing the fallback's failure left the SDK retrying for ever against
+  // something that will never answer it.
+  await until(() => ropia.status.gaveUp, 'the SDK to stop trying');
+  const tried = fake.server.fetches.length;
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(fake.server.fetches.length, tried, 'it kept asking after giving up');
 });
 
 test('reopens a stream that goes silent', async () => {
@@ -130,4 +148,119 @@ test('reopens a stream that goes silent', async () => {
   await ropia.connect();
   await fake.server.stream(2);
   assert.equal(errors[0]?.code, 'STREAM_IDLE');
+});
+
+test('a ruleset it cannot take leaves the one it holds, and a corrected one at the same version is taken', async () => {
+  // Parses and carries the right checksum, but cannot be built into an
+  // evaluator: the kind of document only a mistake upstream produces.
+  const unbuildable = seal(2, { flags: [null] });
+  const corrected = seal(2, { flags: [flag('checkout', true)] });
+  fake.server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    if (fake.server.streams.length === 1) stream.send('ruleset', seal(1, { flags: [flag('checkout', false)] }), 1);
+  };
+  const ropia = fake.client();
+  const errors: RopiaError[] = [];
+  ropia.on('error', error => errors.push(error));
+  await ropia.connect();
+  assert.equal(ropia.status.version, 1);
+
+  (await fake.server.stream(1)).send('ruleset', unbuildable, 2);
+  await until(() => errors.length > 0, 'the rejection');
+  // The version held is the version actually in use. Claiming 2 here would
+  // resume from 2 and refuse the corrected 2 below, with no way back.
+  assert.equal(ropia.status.version, 1, 'a version that was never taken was claimed');
+  assert.equal(ropia.isOn('checkout'), false, 'the ruleset in use changed');
+
+  // The rejection drops the stream, so the corrected document arrives on the
+  // one the SDK opens next, which must ask for the whole thing.
+  const second = await fake.server.stream(2);
+  assert.equal(second.request.headers['last-event-id'], undefined, 'it resumed from a version it never held');
+  second.send('ruleset', corrected, 2);
+  await until(() => ropia.isOn('checkout'), 'the corrected version 2');
+  assert.equal(ropia.status.version, 2);
+});
+
+test('a delay the fallback was given is waited out before anything else is tried', async () => {
+  const streams: number[] = [];
+  const fetched: number[] = [];
+  fake.server.onStream = (_, response) => {
+    streams.push(Date.now());
+    response.destroy();
+  };
+  // The fallback is told to come back in a while. Going round to the stream
+  // without waiting is how that delay was skipped.
+  fake.server.onFetch = (_, response) => {
+    fetched.push(Date.now());
+    response.writeHead(503, { 'Retry-After': '1', 'Content-Type': 'application/json' })
+      .end('{"error":{"code":"UNAVAILABLE","message":"later"}}');
+  };
+  const ropia = fake.client({ retryBaseMs: 1, retryMaxMs: 2, connectTimeoutMs: 20 });
+  await ropia.connect();
+  await until(() => fetched.length > 0, 'the fallback', 4000);
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  await ropia.close();
+
+  // Whenever the fallback asked for a second, nothing may be tried inside it.
+  // Measured across the whole run rather than from one moment, because the
+  // run is already in flight by the time a test can look at it.
+  const attempts = [...streams, ...fetched].sort((a, b) => a - b);
+  for (const at of fetched) {
+    const tooSoon = attempts.filter(other => other > at && other - at < 800);
+    assert.deepEqual(tooSoon.map(other => other - at), [],
+      `something was tried ${tooSoon[0] !== undefined ? tooSoon[0] - at : 0}ms into a one-second delay`);
+  }
+  assert.ok(fetched.length >= 1, 'the fallback never ran');
+});
+
+test('a fallback that works does not shorten the wait for a stream that does not', async () => {
+  // Something on the path passes plain requests and refuses streams. The
+  // stream backoff must keep growing: a fleet behind such a proxy would
+  // otherwise restart the shortest retry cycle every time the fetch worked.
+  const streams: number[] = [];
+  fake.server.onStream = (_, response) => {
+    streams.push(Date.now());
+    FakeRopia.refuse(response, 502, 'BAD_GATEWAY');
+  };
+  fake.server.onFetch = (_, response) =>
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(seal(1, { flags: [flag('checkout', true)] }));
+
+  const ropia = fake.client({ retryBaseMs: 20, retryMaxMs: 1000, connectTimeoutMs: 100 });
+  await ropia.connect();
+  await until(() => fake.server.fetches.length >= 2, 'the fallback to carry the ruleset', 4000);
+  await new Promise(resolve => setTimeout(resolve, 2500));
+  await ropia.close();
+
+  assert.equal(ropia.isOn('checkout'), true, 'the fallback should still deliver rules');
+  // Growing: about ten attempts in this window. Starting over each time gives
+  // a cycle of roughly seventy milliseconds, which is more than a hundred.
+  assert.ok(streams.length <= 30, `the stream was retried ${streams.length} times; the wait was not growing`);
+  assert.ok(streams.length >= 3, 'the stream should still be retried');
+});
+
+test('a reconnect Ropia asked for is waited out in full, and not by everyone at once', async () => {
+  const opened: number[] = [];
+  fake.server.onStream = (stream, response) => {
+    opened.push(Date.now());
+    FakeRopia.open(response);
+    stream.send('ruleset-current', '{"version":1}', 1);
+    stream.send('reconnect', '{"afterMs":120}');
+    stream.end();
+  };
+  fake.server.onFetch = (_, response) =>
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(seal(1, { flags: [flag('checkout', true)] }));
+
+  const ropia = fake.client({ retryBaseMs: 200, retryMaxMs: 1000 });
+  await ropia.connect();
+  await until(() => opened.length >= 5, 'several reconnects', 6000);
+  await ropia.close();
+
+  const gaps = opened.slice(1).map((at, i) => at - (opened[i] as number));
+  for (const gap of gaps) {
+    assert.ok(gap >= 110, `a reconnect came back after ${gap}ms, inside the 120ms Ropia asked for`);
+  }
+  // Spread: everyone told to return after the same delay must not return
+  // together. Four or more draws landing within ten milliseconds of each
+  // other across a two-hundred millisecond spread does not happen.
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) > 10, `every reconnect waited ${gaps[0]}ms exactly`);
 });

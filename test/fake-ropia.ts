@@ -27,6 +27,12 @@ export class FakeRopia {
   readonly published = new Map<string, string>();
   readonly downloads: IncomingMessage[] = [];
   readonly #server: Server;
+  /**
+   * Answers a telemetry request, for a test that needs to hold one open. The
+   * batch is recorded either way. Left undefined, a batch is accepted at once.
+   */
+  onTelemetry: ((response: ServerResponse) => void) | undefined = undefined;
+
   #waiting: (() => void)[] = [];
 
   constructor() {
@@ -38,7 +44,8 @@ export class FakeRopia {
           const raw = Buffer.concat(chunks);
           const text = request.headers['content-encoding'] === 'gzip' ? gunzipSync(raw) : raw;
           this.batches.push({ request, batch: JSON.parse(text.toString()) as Batch });
-          response.writeHead(this.telemetryStatus).end();
+          if (this.onTelemetry !== undefined) this.onTelemetry(response);
+          else response.writeHead(this.telemetryStatus).end();
         });
         return;
       }
