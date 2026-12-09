@@ -1,0 +1,75 @@
+{
+  "description": "Maintenance mode reaches a device whatever else is switched on for it.",
+  "document": {
+    "configs": [],
+    "entitlements": [],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "availableOnDevices": true,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "checkout",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      }
+    ],
+    "killSwitches": [],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "We are back at 10am.",
+        "retryAfterSeconds": 600
+      },
+      "status": "active"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 7,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "maintenance mode is always told to a device",
+      "call": "deviceAnswers",
+      "context": {
+        "userId": "u-42"
+      },
+      "signed": false,
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "configs": {},
+        "entitlements": null,
+        "environment": "env_prod_3f9a1c2b",
+        "flags": {
+          "checkout": {
+            "reason": "ELIGIBLE",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        },
+        "generatedAt": "2026-12-01T09:00:00Z",
+        "killSwitches": {},
+        "maintenance": {
+          "httpResponse": "503 Service Unavailable",
+          "message": "We are back at 10am.",
+          "refuseRequests": true,
+          "retryAfterSeconds": 600
+        },
+        "refreshAfterSeconds": 30,
+        "version": 7
+      }
+    }
+  ]
+}
