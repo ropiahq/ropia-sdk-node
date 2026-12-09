@@ -1,5 +1,7 @@
 import type { RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type FlagResult, type Frozen, type Result } from './evaluate.ts';
+import { deviceAnswers, type DeviceAnswer, type DeviceAnswers, type DeviceAnswersOptions } from './device-answers.ts';
+import { signContext, type SignedContextOptions } from './signed-context.ts';
 import { Reporter } from './reporter.ts';
 import { RopiaError } from './errors.ts';
 import { settle } from './options.ts';
@@ -19,6 +21,7 @@ const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, m
 export class Ropia {
   #evaluator: Evaluator | null = null;
   #maintenance: Maintenance = NOT_IN_MAINTENANCE;
+  readonly #device: RopiaOptions['device'];
 
   #reporter: Reporter | null = null;
 
@@ -57,6 +60,7 @@ export class Ropia {
   constructor(options: RopiaOptions) {
     const settled = settle(options);
     this.#connectTimeout = settled.connectTimeout;
+    this.#device = options.device;
     this.#feed = new Feed(settled, this.#feedLifetime.signal, {
       closed: () => this.#closed,
       held: () => this.#evaluator?.document,
@@ -150,9 +154,8 @@ export class Ropia {
   configDetail<T>(key: string, whenUnknown: T, context?: Context): ConfigResult<T> {
     const evaluator = this.#evaluator;
     if (evaluator === null) return { value: whenUnknown as Frozen<T>, reason: 'NOT_FOUND' };
-    // A context is the application's own object and may do anything when it is
-    // read. Answering what the caller said to answer while unknown is always
-    // better than throwing into a request that was about something else.
+    // A context is the application's own object and may do anything when read.
+    // Answering the caller's fallback beats throwing into their request.
     try {
       return evaluator.config(key, context, whenUnknown);
     } catch {
@@ -169,9 +172,8 @@ export class Ropia {
   isAllowedDetail(key: string, context?: Context): Result {
     const evaluator = this.#evaluator;
     if (evaluator === null) return { value: false, reason: 'NOT_FOUND' };
-    // As in {@link configDetail}: a context that throws when it is read must
-    // not throw out of here. An entitlement that cannot be decided is denied,
-    // which is what an unknown one already answers.
+    // As in {@link configDetail}: a context that throws must not throw out of
+    // here. One that cannot be decided is denied, as an unknown one is.
     try {
       return evaluator.entitlement(key, context);
     } catch {
@@ -189,6 +191,75 @@ export class Ropia {
   maintenance(): Maintenance {
     const evaluator = this.#evaluator;
     return evaluator !== null && evaluator.maintenance(Date.now()).value ? this.#maintenance : NOT_IN_MAINTENANCE;
+  }
+
+  /**
+   * Everything an app on this user's device may see, built from the rules
+   * this process already holds. Makes no request to Ropia.
+   *
+   * Render it into the page and the device SDK is ready at first paint, with
+   * no request and no flash of the wrong thing. A key whose switch for apps
+   * on users' devices is off is left out, so it never reaches the HTML.
+   *
+   * The flags it includes are counted, as a check through {@link isOn} is.
+   * Nothing is filed about who was shown which version of an experiment.
+   *
+   * @param context - Facts about the user, as for any other check.
+   * @param options - Whether to include entitlements, and when this is.
+   * @returns The same shape `POST /v1/device/resolve` answers with.
+   * @throws Error before the first rules have arrived: await `connect()`.
+   */
+  answersForDevice(context?: Context, options?: DeviceAnswersOptions): DeviceAnswers {
+    const evaluator = this.#evaluator;
+    if (evaluator === null) {
+      throw new Error('No rules have arrived yet. Await connect() before asking for device answers.');
+    }
+    const started = performance.now();
+    const answers = deviceAnswers(evaluator, evaluator.document.version, context, options);
+    this.#countDeviceAnswers(answers.flags, (performance.now() - started) * 1000, context);
+    return answers;
+  }
+
+  /**
+   * Counts the flags a set of device answers included. Counting must never be
+   * the reason a page cannot be built, so a count that cannot be taken is
+   * dropped, as in {@link isOnDetail}.
+   *
+   * @param micros - How long the whole build took, shared out between them.
+   */
+  #countDeviceAnswers(flags: Record<string, DeviceAnswer>, micros: number, context: Context | undefined): void {
+    const reporter = this.#reporter;
+    if (reporter === null || !reporter.active) return;
+    const counted = Object.entries(flags);
+    if (counted.length === 0) return;
+    const each = micros / counted.length;
+    try {
+      for (const [key, answer] of counted) reporter.observeDeviceAnswer(key, answer, each, context);
+    } catch {
+      // Nothing to do and nothing to say: the caller asked for device answers.
+    }
+  }
+
+  /**
+   * The one string a page carries so Ropia will trust these facts about the
+   * user. A page needs it to ask Ropia what a user is entitled to, and for
+   * any device key set to require signed contexts. Answers built here by
+   * {@link answersForDevice} already include entitlements and need no
+   * signature: they never left your own server.
+   *
+   * @param context - Facts about the user. Your server's word, not the page's.
+   * @param options - How long it lasts. One hour by default, a day at most.
+   * @throws Error where this Ropia was given no device key and signing secret.
+   * @throws RangeError where it is asked to last longer than a day, or where
+   * the facts come to more than Ropia will read.
+   */
+  signedContextForDevice(context?: Context, options?: SignedContextOptions): string {
+    const device = this.#device;
+    if (device === undefined) {
+      throw new Error('This Ropia was given no device credentials, so it cannot sign a context. '
+        + 'Pass device: { key, signingSecret } from the console when you create it.');
+    }
+    return signContext(device.signingSecret, device.key, context, options);
   }
 
   /**
@@ -277,10 +348,8 @@ export class Ropia {
    * than building one on every call.
    */
   #adopt(document: RulesetDocument): void {
-    // Everything the new ruleset needs is built before any of it is put in
-    // place. A document that cannot be built throws here with the ruleset
-    // already in use untouched, rather than leaving a new evaluator beside a
-    // maintenance answer from the one before it.
+    // Built before any of it is put in place, so a document that cannot be
+    // built leaves the ruleset in use untouched rather than half-replaced.
     const evaluator = new Evaluator(document);
     const { config } = document.maintenanceMode;
     const maintenance = Object.freeze({
