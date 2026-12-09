@@ -1,2 +1,9 @@
 node_modules/
 dist/
+
+# macOS
+.DS_Store
+
+# End-to-end runs. They drive a local ropia-be checkout and sign in to the
+# console, so they work on this machine and nowhere else.
+/e2e/
