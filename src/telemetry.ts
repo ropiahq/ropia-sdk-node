@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { FlagResult } from './evaluate.ts';
+import type { Counted } from './evaluate.ts';
 import type { Context } from './types.ts';
 
 /** Upper bounds of the latency buckets, in microseconds. The fifteenth bucket has none. */
@@ -107,7 +107,7 @@ export class Recorder {
    * from it is kept, and only the first {@link MAX_CONTEXTS} of a window are
    * looked at.
    */
-  record(flagKey: string, result: FlagResult, micros: number, context: Context | null | undefined): void {
+  record(flagKey: string, result: Counted, micros: number, context: Context | null | undefined): void {
     const id = `${flagKey}\n${result.reason}\n${result.ruleId ?? ''}\n${result.variantId ?? ''}\n${result.value ? 1 : 0}`;
     let outcome = this.#outcomes.get(id);
     if (outcome === undefined) {
@@ -138,11 +138,8 @@ export class Recorder {
     const id = `${flagKey}\n${runId}\n${subjectId}`;
     const at = new Date(now).toISOString();
     const exposure = this.#exposures.get(id);
-    // The first variant a subject was given is the one that counts, here and
-    // at Ropia, which refuses a second variant for a subject within a run.
-    // The time it was last seen must describe that variant, though: moving it
-    // on because a different one was observed dated the record by an event it
-    // does not stand for.
+    // The first variant given is the one that counts, and the times must
+    // describe it: a different one seen later must not date this record.
     if (exposure !== undefined) {
       if (exposure.variantId === variantId) exposure.lastExposedAt = at;
     }
@@ -163,11 +160,8 @@ export class Recorder {
    * @param depth - How deep this call already is, against `MAX_NESTING`.
    */
   #observe(prefix: string, object: Readonly<Record<string, unknown>>, depth: number): void {
-    // Own enumerable data properties, read through their descriptors: a getter
-    // is never called, so a context that throws when read cannot throw out of
-    // an evaluation. Enumerable and own keep this to what the application put
-    // in the object itself, rather than reaching its prototype chain or a key
-    // it deliberately hid.
+    // Read through descriptors, so a getter is never called and a context that
+    // throws cannot throw out of an evaluation. Own and enumerable only.
     for (const key of Object.getOwnPropertyNames(object)) {
       const descriptor = Object.getOwnPropertyDescriptor(object, key);
       if (descriptor === undefined || !descriptor.enumerable || !('value' in descriptor)) continue;
