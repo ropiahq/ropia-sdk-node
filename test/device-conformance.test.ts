@@ -21,6 +21,7 @@ interface AnswersFile {
 
 interface SignedFile {
   signingSecret: string;
+  deviceKey: string;
   cases: {
     name: string;
     call: 'signature' | 'verify';
@@ -116,11 +117,18 @@ test('what this SDK signs carries the pinned facts, its own signature, and a lif
   assert.ok(good, 'the suite pins a context that verifies');
   const facts = pinned(good.expect.context, `${good.name} context`);
   const now = new Date(Date.parse(pinned(good.now, `${good.name} now`)));
-  const [encoded, signature] = signContext(signed.signingSecret, 'rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw', facts, { now }).split('.');
+  const [encoded, signature] = signContext(signed.signingSecret, signed.deviceKey, facts, { now }).split('.');
   assert.ok(encoded !== undefined && signature !== undefined, 'a signed context is an encoded part and a signature');
   assert.equal(signatureOf(signed.signingSecret, encoded), signature);
-  const written = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { context: Context; expiresAt: string };
+  const written = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
+    clientId: string;
+    context: Context;
+    expiresAt: string;
+  };
   assert.deepEqual(written.context, facts);
+  // Ropia refuses facts signed for a key other than the one the page asks
+  // with, so naming the right key is this SDK's job, not the page's.
+  assert.equal(written.clientId, signed.deviceKey);
   assert.ok(Date.parse(written.expiresAt) > now.getTime());
   assert.ok(Date.parse(written.expiresAt) - now.getTime() <= 24 * 60 * 60 * 1000);
 });
