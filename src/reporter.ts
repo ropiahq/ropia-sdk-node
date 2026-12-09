@@ -1,5 +1,5 @@
 import { gzip } from 'node:zlib';
-import type { FlagResult } from './evaluate.ts';
+import type { Counted, FlagResult } from './evaluate.ts';
 import type { Context } from './types.ts';
 import { promisify } from 'node:util';
 import { Recorder, type Batch } from './telemetry.ts';
@@ -73,33 +73,51 @@ export class Reporter {
     this.#timer.unref();
   }
 
-  /** Counts one evaluation, and sends early if the window is full. */
+  /** Counts one check, and sends early if the window is full. */
   observe(key: string, result: FlagResult, micros: number, context?: Context): void {
-    if (this.#recorder === null) return;
-    // A batch says which rules produced its counts, so the window has to end
-    // where the rules changed. Waiting until the next report would put both
-    // sides of a change under whichever version happened to be current by
-    // then. Closing it is a few map handovers and no network, so it is safe
-    // to do on the path of an evaluation; sending stays asynchronous.
-    const version = this.#options.version();
-    if (version !== this.#counting) this.#rotate(version);
-    const recorder = this.#recorder;
+    const recorder = this.#count(key, result, micros, context);
     if (recorder === null) return;
-    recorder.record(key, result, micros, context);
     if (this.#options.recordAssignments && result.reason === 'EXPERIMENT' && result.variantId !== undefined) {
       const exposure = this.#options.exposure(key, context);
-      // No run to name, no record. A report can be held for a day, by which
-      // time the experiment it belongs to may have ended and another started
-      // on the same flag; without a run id Ropia could only file it against
-      // whichever is live when it lands. An assignment counted in the wrong
-      // experiment is worse than one not counted at all, and it cannot be
-      // undone afterwards. The assignment itself still happens: the user sees
-      // their variant, only the record is withheld.
+      // No run to name, no record: a report held for a day would be filed
+      // against whichever experiment is live when it lands, undoably.
       if (exposure !== undefined && exposure.runId !== '') {
         recorder.expose(key, exposure.unit, exposure.subjectId, result.variantId, Date.now(), exposure.runId);
       }
     }
     if (recorder.full) void this.flush();
+  }
+
+  /**
+   * Counts one flag that a set of device answers included, so a page built on
+   * this server shows in the console like anything else that asked.
+   *
+   * It files nothing about who was shown which version of an experiment. A
+   * set of answers covers every key the page may use, including ones it never
+   * shows, so a record here would count people who were shown nothing.
+   *
+   * @param micros - What this one check took, the whole build shared out.
+   */
+  observeDeviceAnswer(key: string, result: Counted, micros: number, context?: Context): void {
+    if (this.#count(key, result, micros, context)?.full === true) void this.flush();
+  }
+
+  /**
+   * Adds one count to the open window, ending that window first where the
+   * rules changed under it.
+   *
+   * @returns The recorder it went into, or null once counting has stopped.
+   */
+  #count(key: string, result: Counted, micros: number, context?: Context): Recorder | null {
+    if (this.#recorder === null) return null;
+    // A batch says which rules produced its counts, so the window ends where
+    // the rules changed. A few map handovers, no network: safe on this path.
+    const version = this.#options.version();
+    if (version !== this.#counting) this.#rotate(version);
+    const recorder = this.#recorder;
+    if (recorder === null) return null;
+    recorder.record(key, result, micros, context);
+    return recorder;
   }
 
   /**
@@ -187,9 +205,8 @@ export class Reporter {
    */
   async #send(timeoutMs: number): Promise<void> {
     const now = Date.now();
-    // The open window's counts belong to the version that produced them, not
-    // to whichever one is current now: a change since then already closed a
-    // window of its own.
+    // The open window's counts belong to the version that produced them: a
+    // change since then already closed a window of its own.
     const batch = this.#recorder?.take(now, this.#counting);
     if (batch !== undefined) this.#keep(batch, now);
     else this.#prune(now);
@@ -216,11 +233,8 @@ export class Reporter {
       }
       // Sent again later, under the same id, only when it may yet be accepted.
       if (status === 429 || status >= 500) return;
-      // The one that was sent, not whichever is first now. A ruleset change
-      // while this request was in flight can add batches and drop the oldest
-      // to stay inside the retention limit, and that oldest can be this one:
-      // taking the front of the queue would then throw away a batch nobody
-      // has tried to send.
+      // The one that was sent, not whichever is first now: a change in flight
+      // can drop the oldest, and the queue front may be an untried batch.
       const sent = this.#pending.indexOf(next);
       if (sent !== -1) this.#pending.splice(sent, 1);
       if (status === 401 || status === 403) this.stop();
