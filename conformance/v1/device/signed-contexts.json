@@ -1,0 +1,90 @@
+{
+  "description": "The signed context a customer's server hands its page: base64url of the payload, a dot, then the hex HMAC-SHA256 of those same encoded bytes under the signing secret. Only the server writes the payload, and Ropia checks the bytes it was handed before reading them, so no two SDKs have to write JSON the same way.",
+  "signingSecret": "rp_sign_8Zb1nQ3kR7tVxLmPzWd4Yf6HjN0sCgAe2uKpTiOr5XQ",
+  "cases": [
+    {
+      "name": "the signature over a payload",
+      "call": "signature",
+      "payload": "{\"clientId\":\"rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw\",\"context\":{\"plan\":\"Pro\",\"userId\":\"u-42\"},\"expiresAt\":\"2026-12-01T10:00:00Z\"}",
+      "expect": {
+        "body": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ",
+        "signature": "0fda088365c3ce124be129aa112433e2e9cc85cec814cd1d02c84f031bf52af2"
+      }
+    },
+    {
+      "name": "an empty context still signs",
+      "call": "signature",
+      "payload": "{\"clientId\":\"rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw\",\"context\":{},\"expiresAt\":\"2026-12-01T10:00:00Z\"}",
+      "expect": {
+        "body": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDI2LTEyLTAxVDEwOjAwOjAwWiJ9",
+        "signature": "a39d97cdec0f437e875f6ce8ecd72aa7f666e220098fb2e2244d313a92ac35de"
+      }
+    },
+    {
+      "name": "a good signature gives up its context",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ.0fda088365c3ce124be129aa112433e2e9cc85cec814cd1d02c84f031bf52af2",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "context": {
+          "plan": "Pro",
+          "userId": "u-42"
+        }
+      }
+    },
+    {
+      "name": "a null context reads as no facts at all",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOm51bGwsImV4cGlyZXNBdCI6IjIwMjYtMTItMDFUMTA6MDA6MDBaIn0.91c24ac83cd107e24760327e438390933fef2a4b3796b4a24b351a645113abaf",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "context": {}
+      }
+    },
+    {
+      "name": "a signature that has run out",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ.0fda088365c3ce124be129aa112433e2e9cc85cec814cd1d02c84f031bf52af2",
+      "now": "2026-12-01T10:00:01Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_EXPIRED"
+      }
+    },
+    {
+      "name": "a signature made to last longer than a day",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wM1QwOTowMDowMFoifQ.17de25769352d8fde1508aff044e72be2a59984f13db4ca7ad4ae30d66968523",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_INVALID"
+      }
+    },
+    {
+      "name": "a signature from another secret",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ.d6b5aca3513e86e706cb3dbb24ac297bbce15a72a5343a62fdbf7ce5bbea1dc2",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_INVALID"
+      }
+    },
+    {
+      "name": "the facts changed after signing",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IkVudGVycHJpc2UiLCJ1c2VySWQiOiJ1LTQyIn0sImV4cGlyZXNBdCI6IjIwMjYtMTItMDFUMTA6MDA6MDBaIn0.0fda088365c3ce124be129aa112433e2e9cc85cec814cd1d02c84f031bf52af2",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_INVALID"
+      }
+    },
+    {
+      "name": "no signature at all",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_INVALID"
+      }
+    }
+  ]
+}
