@@ -1,15 +1,19 @@
 /**
- * What went wrong, as an error the application can read. Evaluation never
- * throws one of these: they reach you through the `error` event and
+ * What went wrong, as an error the application can read. Checks never throw
+ * one of these: they reach you through the `error` event and
  * `status.lastError`.
  */
 export class RopiaError extends Error {
   override name = 'RopiaError';
-  /** The server's error code, or one of NETWORK, STREAM_IDLE, STREAM_CLOSED, PROTOCOL, RULESET_REJECTED, CREDENTIAL_REVOKED. */
+  /**
+   * Ropia's own error code, `HTTP_<status>` where its reply carried none, or
+   * one of NETWORK, PROTOCOL, STREAM_CLOSED, STREAM_IDLE, RULESET_REJECTED,
+   * RULESET_DIVERGED, DOWNLOAD_FAILED, CREDENTIAL_REVOKED.
+   */
   readonly code: string;
   /** The HTTP status Ropia answered with, when the error came from a reply. */
   readonly status: number | undefined;
-  /** True when retrying cannot succeed until the credential or the configuration changes. */
+  /** True when retrying cannot succeed until the credential or an option changes. */
   readonly fatal: boolean;
   /** @internal */ retryAfterMs: number | undefined;
 
