@@ -1,0 +1,6 @@
+# This repository is hand-formatted and has no Prettier configuration, so
+# running Prettier here would reformat every file to defaults nobody chose —
+# including expanding one-line method bodies and wrapped argument lists, which
+# pushes files past the line limit WORKFLOW.md sets. Nothing here is
+# Prettier's to touch.
+*
