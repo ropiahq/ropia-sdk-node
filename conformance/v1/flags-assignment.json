@@ -7,7 +7,7 @@
     "environmentKey": "env_prod_3f9a1c2b",
     "flags": [
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -22,7 +22,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -37,7 +37,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -52,7 +52,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -67,7 +67,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -82,7 +82,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -97,7 +97,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -131,7 +131,7 @@
         }
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -151,7 +151,7 @@
         }
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -176,7 +176,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -201,7 +201,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -226,7 +226,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -251,7 +251,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -276,7 +276,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -303,7 +303,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
@@ -347,7 +347,7 @@
         }
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "on",
         "enabled": true,
         "evaluationLogging": true,
@@ -372,7 +372,7 @@
         "targeting": null
       },
       {
-        "clientSideEvaluation": false,
+        "availableOnDevices": false,
         "defaultFallback": "off",
         "enabled": true,
         "evaluationLogging": true,
