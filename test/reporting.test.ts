@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Ropia } from '../src/client.ts';
 import { FakeRopia } from './fake-ropia.ts';
 import { connected } from './connected.ts';
-import { flag, seal } from './ruleset.ts';
+import { flag, onDevices, seal } from './ruleset.ts';
 import { until } from './wait.ts';
 
 const fake = connected();
@@ -81,8 +81,43 @@ test('reports nothing when telemetry is off or nothing was evaluated', async () 
   const off = fake.client({ reportUsage: false });
   await off.connect();
   off.isOn('checkout');
+  off.answersForDevice({ userId: 'usr_1' });
   await off.close();
   assert.equal(fake.server.batches.length, 0);
+});
+
+// A page built on the customer's own server is counted by the SDK that built
+// it. Without this, a site that only renders pages here looks unused.
+test('the flags a page was built with are counted, without saying who saw which version', async () => {
+  const experiment = {
+    exposureUnit: 'user_id', runId: 'xrun_7',
+    variants: [{ id: 'control', trafficPercent: 50 }, { id: 'variant-b', trafficPercent: 50 }],
+  };
+  fake.server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(4, {
+      flags: [onDevices('checkout'), { ...(onDevices('onboarding') as object), experiment }, flag('admin-tools', true)],
+    }), 4);
+  };
+  const ropia = fake.client({ recordExperimentAssignments: true });
+  await ropia.connect();
+  ropia.answersForDevice({ userId: 'usr_1' });
+  ropia.answersForDevice({ userId: 'usr_2' });
+  await ropia.close();
+
+  const sent = fake.server.batches[0];
+  assert.ok(sent, 'a page built on this server should have been counted');
+  assert.equal(fake.server.batches.length, 1);
+  assert.equal(sent.batch.rulesetVersion, 4, 'counted against the rules the page was built from');
+  const counted = new Map<string, number>();
+  for (const outcome of sent.batch.evaluations) {
+    counted.set(outcome.flagKey, (counted.get(outcome.flagKey) ?? 0) + outcome.count);
+  }
+  assert.deepEqual([...counted].sort(), [['checkout', 2], ['onboarding', 2]], 'a key no device may see is not counted as one it saw');
+  // A set of answers covers every key the page may use, including ones it
+  // never shows, so a record here would count people who were shown nothing.
+  assert.equal(sent.batch.exposures, undefined);
+  assert.ok(!JSON.stringify(sent.batch).includes('usr_'), 'a context value was reported');
 });
 
 test('reports experiment exposures only when asked to', async () => {
@@ -408,7 +443,7 @@ test('a report that completes removes itself, not whatever is first by then', as
   await until(() => release !== undefined, 'the first report to be in flight');
 
   // Versions 2 to 12 are counted while it waits. Each change closes a window,
-  // and the retention limit drops the oldest held — which is version 1's,
+  // and the retention limit drops the oldest held, which is version 1.s,
   // the one still being sent.
   const stream = await fake.server.stream(1);
   for (let version = 2; version <= 12; version++) {
