@@ -19,7 +19,7 @@ export interface RopiaOptions {
   clientSecret: string;
   /** How this process names itself in the console's SDK Health. */
   app: {
-    /** Your application's name: 1–100 of `A-Z a-z 0-9 . _ -`. */
+    /** Your application's name: 1 to 100 of `A-Z a-z 0-9 . _ -`. */
     name: string;
     /** Identifies this one running copy. Defaults to the host name and process id. */
     instanceId?: string;
@@ -29,21 +29,30 @@ export interface RopiaOptions {
     region?: string;
   };
   /**
+   * A device key from the console and its signing secret, for signing the
+   * facts a page is given. Only needed for `signedContextForDevice`.
+   *
+   * The key is public and goes into the page. The signing secret never does:
+   * it is what tells Ropia the facts came from you.
+   */
+  device?: { key: string; signingSecret: string };
+  /**
    * The slug or key of the environment this process is meant to run against.
    * The credential decides the environment; this only catches a credential
-   * configured in the wrong place.
+   * set up in the wrong place.
    */
   environment?: string;
   /**
-   * Hold a stream open (the default), or ask on an interval when false. A
-   * stream is how a kill switch or maintenance mode reaches this process at
-   * once; without one they arrive with the next poll. Turn it off only where
-   * a connection cannot be held, such as a function that runs per request.
+   * Hold a stream open, which is the default, or use `'poll'` to ask on an
+   * interval instead. A stream is how a kill switch or maintenance mode
+   * reaches this process at once; with `'poll'` they arrive with the next
+   * request. Ask on an interval only where a connection cannot be held open,
+   * such as a function that runs once per request.
    */
   updates?: 'poll' | 'stream';
-  /** How often to ask when `stream` is false. Default 30 s. */
+  /** How long between requests when `updates` is `'poll'`. Default 30 s. */
   pollIntervalMs?: number;
-  /** How long `connect()` waits for the first ruleset. Default 5 s. */
+  /** How long `connect()` waits for the first rules to arrive. Default 5 s. */
   connectTimeoutMs?: number;
   /** A stream silent for this long is reopened. Default 45 s: three missed heartbeats. */
   idleTimeoutMs?: number;
@@ -57,15 +66,15 @@ export interface RopiaOptions {
   /** The largest that ceiling can reach. Default 60 s. */
   retryMaxMs?: number;
   /**
-   * Report flag evaluation counts to Ropia (the default): a minute after
-   * connecting, then every five minutes, and when the client closes. Only
-   * counts, latency and the names of context attributes are sent: never a
-   * context value, user id or target id.
+   * Report how often each flag was checked, which is the default: a minute
+   * after connecting, then every five minutes, and when the client closes.
+   * Only counts, how long a check took and the names of context attributes
+   * are sent: never a context value, user id or target id.
    */
   reportUsage?: boolean;
   /**
-   * Also report which subject received which variant of an experiment, so
-   * the console can show and export exposures. Off by default: it sends the
+   * Also report which user was shown which version of an experiment, so the
+   * console can show and export them. Off by default: it sends the
    * `userId`, `sessionId` or `targetId` the experiment assigns by, which
    * identifies your end users. Turn it on only if you may share those ids.
    */
@@ -85,20 +94,19 @@ export interface RopiaOptions {
 }
 
 /**
- * What `ropia.status` reports: the state of the connection, and the ruleset
- * now answering evaluations. Read it for a health check. Evaluation depends
- * on none of it.
+ * What `ropia.status` reports: the state of the connection, and the rules now
+ * answering checks. Read it for a health check. A check depends on none of it.
  */
 export interface RopiaStatus {
-  /** Whether the last contact with Ropia succeeded. Evaluation does not depend on it. */
+  /** Whether the last contact with Ropia succeeded. A check does not depend on it. */
   connected: boolean;
   /** True once the SDK has given up: the credential or an option must change. */
   gaveUp: boolean;
   /** True once `close()` has been called. */
   closed: boolean;
-  /** The ruleset version evaluations are answered from, or null before the first one. */
+  /** The version of the rules checks are answered from, or null before the first ones. */
   version: number | null;
-  /** When Ropia published the ruleset in use, as an ISO 8601 UTC timestamp, or null before the first one. */
+  /** When Ropia published the rules in use, as an ISO 8601 UTC timestamp, or null before the first ones. */
   publishedAt: string | null;
   /** The last failure. Cleared on the next successful contact, and null when nothing has failed. */
   lastError: RopiaError | null;
@@ -121,7 +129,7 @@ export interface Maintenance {
 
 /** The events `ropia.on(...)` can listen for. */
 export interface RopiaEvents {
-  /** A new ruleset is now answering evaluations. */
+  /** New rules are now answering checks. */
   update: { version: number; publishedAt: string };
   /** Something failed. The SDK is already handling it: this is a report, not a request to act. */
   error: RopiaError;
