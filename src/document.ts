@@ -14,7 +14,7 @@ export interface ValueOverride {
 
 export interface Condition {
   attribute: string;
-  /** Folds A–Z on both sides. Means something to the text and list operators only. */
+  /** Folds A to Z on both sides. Means something to the text and list operators only. */
   ignoreCase: boolean;
   operator: string;
   /** Empty for the operators that take none. */
@@ -48,7 +48,7 @@ export interface Experiment {
 }
 
 export interface Flag {
-  clientSideEvaluation: boolean;
+  availableOnDevices: boolean;
   defaultFallback: string;
   enabled: boolean;
   evaluationLogging: boolean;
@@ -62,6 +62,7 @@ export interface Flag {
 }
 
 export interface Config {
+  availableOnDevices: boolean;
   configKey: string;
   overrides: ValueOverride[];
   type: string;
@@ -70,9 +71,16 @@ export interface Config {
 
 export interface Entitlement {
   active: boolean;
+  availableOnDevices: boolean;
   entitlementKey: string;
   overrides: BoolOverride[];
   planAccess: Record<string, boolean>;
+}
+
+export interface KillSwitch {
+  availableOnDevices: boolean;
+  killSwitchKey: string;
+  state: string;
 }
 
 export interface Segment {
@@ -98,7 +106,7 @@ export interface RulesetDocument {
   environment: string;
   environmentKey: string;
   flags: Flag[];
-  killSwitches: { killSwitchKey: string; state: string }[];
+  killSwitches: KillSwitch[];
   maintenanceMode: MaintenanceMode;
   publishedAt: string;
   schemaVersion: number;
@@ -270,7 +278,7 @@ export interface RulesetPatch {
   configs?: Changes<Config>;
   entitlements?: Changes<Entitlement>;
   flags?: Changes<Flag>;
-  killSwitches?: Changes<{ killSwitchKey: string; state: string }>;
+  killSwitches?: Changes<KillSwitch>;
   maintenanceMode?: MaintenanceMode;
   publishedAt: string;
   segments?: Changes<Segment>;
@@ -332,10 +340,8 @@ function merge<T>(items: T[], changes: Changes<T> | undefined, key: (item: T) =>
  * the patch's base is the version held; the document passed in is not changed.
  */
 export function applyPatch(doc: RulesetDocument, patch: RulesetPatch): RulesetDocument {
-  // The version alone does not say the two sides hold the same document, and
-  // a change applied to the wrong one leaves this process with content nobody
-  // else has under a version everybody shares. A server too old to say which
-  // document it patched sends nothing here, and is taken at its word.
+  // A version alone does not say both sides hold the same document. A server
+  // too old to say which it patched sends nothing, and is taken at its word.
   if (patch.baseChecksum !== undefined && patch.baseChecksum !== doc.checksum) {
     throw new RulesetError(
       `The ruleset patch to version ${patch.version} was worked out from a different version ${patch.base}.`,
@@ -367,12 +373,8 @@ function same(a: unknown, b: unknown): boolean {
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
   const keys = Object.keys(left);
-  // Each key has to be one the other object holds itself. Reading `right[key]`
-  // alone walks the prototype chain, so a key the other side simply does not
-  // have can be answered by `Object.prototype` and compare equal to an empty
-  // object. `JSON.parse` makes `__proto__` an ordinary own key, so this needs
-  // no hostile input: `{"__proto__":{}}` and `{"x":1}` are both plain parsed
-  // JSON, and both have one key.
+  // Own keys only: `right[key]` walks the prototype chain, so a key the other
+  // side lacks can be answered by `Object.prototype` and compare equal.
   return keys.length === Object.keys(right).length
     && keys.every(key => Object.hasOwn(right, key) && same(left[key], right[key]));
 }
