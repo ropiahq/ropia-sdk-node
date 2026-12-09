@@ -11,7 +11,7 @@ import {
 import type { Context } from '../src/types.ts';
 
 const NOW = new Date('2026-12-01T09:00:00Z');
-const SECRET = 'rp_sign_8Zb1nQ3kR7tVxLmPzWd4Yf6HjN0sCgAe2uKpTiOr5XQ';
+const SECRET = 'rp_sign_EXAMPLE_ONLY_not_a_real_signing_secret';
 const KEY = 'rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw';
 
 /** The two parts of a signed context, each one asserted to be there. */
