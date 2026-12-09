@@ -48,8 +48,9 @@ Call `await ropia.close()` when your app shuts down. The open connection keeps
 the process alive until then.
 
 Closing stops updates at once, then makes one attempt at a last report and
-gives it two seconds. It cannot promise that report arrives — Ropia may be
-unreachable — only that it does not hold your process up longer than that.
+gives it two seconds. It cannot promise that report arrives, since Ropia may
+be unreachable. It promises only that it does not hold your process up longer
+than that.
 Calling `close()` again waits for the same shutdown rather than returning
 early. Checks still answer afterwards, from the rules already held.
 
@@ -94,8 +95,8 @@ There is a third case, and it is not the same thing. A context is your own
 object, and reading it can fail: a getter that throws, a proxy that refuses.
 No call here throws that back at you, because the request it is part of was
 about something else. A flag then answers the fallback you set in the console,
-and a config or an entitlement answers your `whenUnknown`, because neither has
-a fallback of its own. The `reason` is `ERROR`, which is how you tell this
+a config answers your `whenUnknown`, and an entitlement is denied, because
+neither has a fallback of its own. The `reason` is `ERROR`, which is how you tell this
 apart from a key Ropia has never heard of.
 
 `isOnDetail`, `configDetail` and `isAllowedDetail` take the same arguments.
@@ -109,8 +110,8 @@ The type parameter on `config` is your assertion about a value Ropia holds,
 not a promise this SDK checks. `config('limit', 25)` says you expect a number
 and types the result as one; if the console holds a string there, you get the
 string. Nothing validates the value against the shape of your fallback,
-because a key the ruleset knows never falls back — see the `reason` if you
-need to tell the cases apart.
+because a key Ropia already knows never falls back. Read the `reason` if you
+need to tell the two cases apart.
 
 `isAllowed` has no fallback argument of its own. An entitlement that cannot be
 decided, or that Ropia has never heard of, is denied.
@@ -274,8 +275,8 @@ stopped one experiment on that flag and started another. The run it names is
 the run it is counted in, so a late report never lands in the wrong
 experiment's results.
 
-If the rules your app is holding do not name a run — which only happens with a
-Ropia older than this SDK — no assignment record is sent for that flag at all.
+If the rules your app is holding do not name a run, which only happens with a
+Ropia older than this SDK, no assignment record is sent for that flag at all.
 The experiment still runs and your users still get their variants; what is
 withheld is only the record, because there would be no way to tell which run
 it belonged to once it arrived. The console shows no results for such a run.
@@ -300,10 +301,71 @@ never slows down or fails a check.
 | `pollIntervalMs` | `30000` | |
 | `connectTimeoutMs` | `5000` | How long `connect()` waits before giving you `false`. |
 | `idleTimeoutMs` | `45000` | A connection silent this long is reopened. Ropia writes to it every 15 seconds. |
-| `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | How long the SDK waits between reconnections, at least and at most. |
+| `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | The ceiling on the wait before reconnecting, and the most that ceiling may reach. Each wait is a random time between zero and the ceiling, which doubles after every failure. A wait Ropia itself asks for can be longer than `retryMaxMs`. |
 | `reportUsage` | `true` | Send the counts described above. |
 | `reportAttributeNames` | `false` | Also send the names and types of your context's attributes, never their values. Off by default: a context key can itself be a person. |
 | `recordExperimentAssignments` | `false` | Also send which user got which variant. This carries your users' ids. |
+| `device` | none | `{ key, signingSecret }` from the console, for `signedContextForDevice`. |
+
+## Giving a page its answers
+
+A website decides what to render before it can ask anybody anything. Build
+the answers here, render them into the page, and the browser SDK is ready at
+first paint with no request and no flash of the wrong thing.
+
+```ts
+const answers = ropia.answersForDevice({ userId: user.id, plan: user.plan });
+const signedContext = ropia.signedContextForDevice({ userId: user.id, plan: user.plan });
+```
+
+Write them into the page as data, not as code. A value that contains `</script>`
+would otherwise close the element early, so `<` is escaped before it goes in:
+
+```ts
+/** JSON that is safe to put inside a script element. */
+function embed(value: unknown): string {
+  return JSON.stringify(value).replaceAll('<', '\\u003c');
+}
+
+const started = embed({ answers, signedContext });
+```
+
+```html
+<script id="ropia-answers" type="application/json">{{ started }}</script>
+```
+
+In the page, read it back and hand it to the browser SDK. Both SDKs export a
+class called `Ropia`, so import the one you mean:
+
+```ts
+import { Ropia } from '@ropia/browser';
+
+const element = document.getElementById('ropia-answers');
+const ropia = new Ropia({
+  ...JSON.parse(element?.textContent ?? '{}') as object,
+  deviceKey: 'rp_device_...',
+});
+```
+
+`answersForDevice(context, options?)` makes no request to Ropia: it reads the
+rules this process already holds. Only a flag, config, entitlement or kill
+switch whose **Check on users' devices** switch is on is included, so
+everything else stays out of the HTML rather than being hidden in it. Pass
+`entitlements: false` to leave out what the user may use, and `now` to say
+when the answers were made.
+
+`signedContextForDevice(context, options?)` writes the one string that tells
+Ropia these facts came from you, so the page cannot claim a plan it does not
+have. A page needs it to ask Ropia what a user is entitled to, and for any
+device key set to require signed contexts. Answers you build here already
+include entitlements and need no signature: they never left your server.
+
+It needs `device: { key, signingSecret }` from the console. It lasts an hour
+unless `expiresInSeconds` says otherwise, and a day at most. Ropia reads up to
+8 KiB of signed facts, and signing more than that is refused here rather than
+on the page.
+
+A device key is public and belongs in the page. The signing secret never does.
 
 ## Not built yet
 
