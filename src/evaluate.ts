@@ -45,6 +45,15 @@ export interface FlagResult extends Result {
 }
 
 /**
+ * What counting one check needs. A check leaves a field out where nothing
+ * chose it; an answer built for a device writes null in the same place.
+ */
+export interface Counted extends Result {
+  ruleId?: string | null;
+  variantId?: string | null;
+}
+
+/**
  * A config value as it is handed out: shared between every caller and frozen
  * all the way down, so the type says what the object already is. Copy it
  * before changing it. A number, string or boolean is itself.
@@ -661,7 +670,6 @@ export class Evaluator {
     return { value: e.planAccess[plan] === true, reason: 'PLAN_ACCESS' };
   }
 
-  /** Whether the guarded path may run. A switch that is not in the document is on. */
   /** Whether the guarded path is blocked: true while the switch is triggered. */
   killSwitch(key: string): Result {
     const state = this.#killSwitches.get(key);
