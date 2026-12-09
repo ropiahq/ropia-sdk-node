@@ -1,0 +1,14 @@
+# The settings this repository's source already follows. An editor that reads
+# this will not fight the code; see WORKFLOW.md for why no formatter runs here.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
