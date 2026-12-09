@@ -31,6 +31,9 @@ function sync(from: string): number {
   rmSync(staging, { recursive: true, force: true });
   try {
     for (const name of names) cpSync(resolve(source, name), resolve(staging, name));
+    // The device cases live in their own folder and pin the shape a page is
+    // given, which this SDK builds and the browser SDK reads.
+    cpSync(resolve(source, 'device'), resolve(staging, 'device'), { recursive: true });
     rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
   } finally {
