@@ -48,15 +48,15 @@ export function settle(options: RopiaOptions): Settled {
   const root = base.origin + base.pathname.replace(/\/+$/, '');
 
   if (typeof app?.name !== 'string' || !SERVICE.test(app.name)) {
-    throw new TypeError('app.name must be 1–100 characters of A-Z a-z 0-9 . _ -');
+    throw new TypeError('app.name must be 1 to 100 characters of A-Z a-z 0-9 . _ -');
   }
   const id = app.instanceId ?? `${hostname()}:${process.pid}`.replace(/[^\x20-\x7e]/g, '_').slice(0, 200);
-  if (!PRINTABLE.test(id) || id.length > 200) throw new TypeError('app.instanceId must be 1–200 printable ASCII characters.');
+  if (!PRINTABLE.test(id) || id.length > 200) throw new TypeError('app.instanceId must be 1 to 200 printable ASCII characters.');
   if (app.region !== undefined && !REGION.test(app.region)) {
     throw new TypeError('app.region must be at most 64 characters of A-Z a-z 0-9 . _ -');
   }
   if (app.instanceName !== undefined && (!PRINTABLE.test(app.instanceName) || app.instanceName.length > 100)) {
-    throw new TypeError('app.instanceName must be 1–100 printable ASCII characters.');
+    throw new TypeError('app.instanceName must be 1 to 100 printable ASCII characters.');
   }
   if (options.environment !== undefined && !PRINTABLE.test(options.environment)) {
     throw new TypeError('environment must be printable ASCII.');
