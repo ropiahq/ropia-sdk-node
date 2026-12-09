@@ -1,0 +1,283 @@
+{
+  "description": "What POST /v1/device/resolve answers, and what a server SDK must build from the same document. Only a key whose switch for apps on users' devices is on appears at all.",
+  "document": {
+    "configs": [
+      {
+        "availableOnDevices": true,
+        "configKey": "theme",
+        "overrides": [],
+        "type": "String",
+        "value": "dark"
+      },
+      {
+        "availableOnDevices": false,
+        "configKey": "database-url",
+        "overrides": [],
+        "type": "String",
+        "value": "postgres://hidden"
+      }
+    ],
+    "entitlements": [
+      {
+        "active": true,
+        "availableOnDevices": true,
+        "entitlementKey": "advanced_analytics",
+        "overrides": [],
+        "planAccess": {
+          "Enterprise": true,
+          "Free": false,
+          "Pro": true
+        }
+      },
+      {
+        "active": true,
+        "availableOnDevices": false,
+        "entitlementKey": "sso",
+        "overrides": [],
+        "planAccess": {
+          "Enterprise": true
+        }
+      }
+    ],
+    "environment": "Production",
+    "environmentKey": "env_prod_3f9a1c2b",
+    "flags": [
+      {
+        "availableOnDevices": true,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "checkout",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      },
+      {
+        "availableOnDevices": false,
+        "defaultFallback": "off",
+        "enabled": true,
+        "evaluationLogging": true,
+        "experiment": null,
+        "flagKey": "admin-tools",
+        "overrides": [],
+        "prerequisiteFlagKeys": [],
+        "rollout": null,
+        "salt": "",
+        "targeting": null
+      }
+    ],
+    "killSwitches": [
+      {
+        "availableOnDevices": true,
+        "killSwitchKey": "ks_payments",
+        "state": "triggered"
+      },
+      {
+        "availableOnDevices": false,
+        "killSwitchKey": "ks_search",
+        "state": "ready"
+      }
+    ],
+    "maintenanceMode": {
+      "autoDisableAt": null,
+      "config": {
+        "httpResponse": "503 Service Unavailable",
+        "maintenanceMessage": "",
+        "retryAfterSeconds": 300
+      },
+      "status": "inactive"
+    },
+    "publishedAt": "2026-11-04T10:00:00.123Z",
+    "schemaVersion": 1,
+    "segments": [],
+    "targets": [],
+    "version": 7,
+    "workspaceId": "ws_01jbq7c3m9x2v8k4t6h0d5e1fz",
+    "checksum": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "cases": [
+    {
+      "name": "without a signed context, entitlements are absent, not empty",
+      "call": "deviceAnswers",
+      "context": {
+        "plan": "Enterprise",
+        "userId": "u-42"
+      },
+      "signed": false,
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "configs": {
+          "theme": {
+            "reason": "ENVIRONMENT_DEFAULT",
+            "value": "dark"
+          }
+        },
+        "environment": "env_prod_3f9a1c2b",
+        "flags": {
+          "checkout": {
+            "reason": "ELIGIBLE",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        },
+        "generatedAt": "2026-12-01T09:00:00Z",
+        "killSwitches": {
+          "ks_payments": true
+        },
+        "maintenance": {
+          "httpResponse": "",
+          "message": "",
+          "refuseRequests": false,
+          "retryAfterSeconds": 0
+        },
+        "refreshAfterSeconds": 30,
+        "version": 7,
+        "entitlements": null
+      }
+    },
+    {
+      "name": "a signed Pro user is allowed",
+      "call": "deviceAnswers",
+      "context": {
+        "plan": "Pro",
+        "userId": "u-42"
+      },
+      "signed": true,
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "configs": {
+          "theme": {
+            "reason": "ENVIRONMENT_DEFAULT",
+            "value": "dark"
+          }
+        },
+        "environment": "env_prod_3f9a1c2b",
+        "flags": {
+          "checkout": {
+            "reason": "ELIGIBLE",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        },
+        "generatedAt": "2026-12-01T09:00:00Z",
+        "killSwitches": {
+          "ks_payments": true
+        },
+        "maintenance": {
+          "httpResponse": "",
+          "message": "",
+          "refuseRequests": false,
+          "retryAfterSeconds": 0
+        },
+        "refreshAfterSeconds": 30,
+        "version": 7,
+        "entitlements": {
+          "advanced_analytics": {
+            "reason": "PLAN_ACCESS",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a signed Free user is not",
+      "call": "deviceAnswers",
+      "context": {
+        "plan": "Free",
+        "userId": "u-42"
+      },
+      "signed": true,
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "configs": {
+          "theme": {
+            "reason": "ENVIRONMENT_DEFAULT",
+            "value": "dark"
+          }
+        },
+        "environment": "env_prod_3f9a1c2b",
+        "flags": {
+          "checkout": {
+            "reason": "ELIGIBLE",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        },
+        "generatedAt": "2026-12-01T09:00:00Z",
+        "killSwitches": {
+          "ks_payments": true
+        },
+        "maintenance": {
+          "httpResponse": "",
+          "message": "",
+          "refuseRequests": false,
+          "retryAfterSeconds": 0
+        },
+        "refreshAfterSeconds": 30,
+        "version": 7,
+        "entitlements": {
+          "advanced_analytics": {
+            "reason": "PLAN_ACCESS",
+            "ruleId": null,
+            "value": false,
+            "variantId": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a signed context with no plan decides nothing",
+      "call": "deviceAnswers",
+      "context": {
+        "userId": "u-42"
+      },
+      "signed": true,
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "configs": {
+          "theme": {
+            "reason": "ENVIRONMENT_DEFAULT",
+            "value": "dark"
+          }
+        },
+        "environment": "env_prod_3f9a1c2b",
+        "flags": {
+          "checkout": {
+            "reason": "ELIGIBLE",
+            "ruleId": null,
+            "value": true,
+            "variantId": null
+          }
+        },
+        "generatedAt": "2026-12-01T09:00:00Z",
+        "killSwitches": {
+          "ks_payments": true
+        },
+        "maintenance": {
+          "httpResponse": "",
+          "message": "",
+          "refuseRequests": false,
+          "retryAfterSeconds": 0
+        },
+        "refreshAfterSeconds": 30,
+        "version": 7,
+        "entitlements": {
+          "advanced_analytics": {
+            "reason": "PLAN_UNKNOWN",
+            "ruleId": null,
+            "value": false,
+            "variantId": null
+          }
+        }
+      }
+    }
+  ]
+}
