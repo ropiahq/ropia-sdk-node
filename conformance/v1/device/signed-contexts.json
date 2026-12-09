@@ -1,6 +1,7 @@
 {
   "description": "The signed context a customer's server hands its page: base64url of the payload, a dot, then the hex HMAC-SHA256 of those same encoded bytes under the signing secret. Only the server writes the payload, and Ropia checks the bytes it was handed before reading them, so no two SDKs have to write JSON the same way. The secret below is an example, not a credential: it exists so these signatures can be checked.",
   "signingSecret": "rp_sign_EXAMPLE_ONLY_not_a_real_signing_secret",
+  "deviceKey": "rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw",
   "cases": [
     {
       "name": "the signature over a payload",
@@ -56,7 +57,16 @@
       "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RbTl2ZEhOMGNtRndSWGhoYlhCc1pURXlNdyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wM1QwOTowMDowMFoifQ.88866467a0afe44e06b4f2bc94fe9e2ae2b8c649d71148ea895448ee307eb96b",
       "now": "2026-12-01T09:00:00Z",
       "expect": {
-        "error": "CONTEXT_SIGNATURE_INVALID"
+        "error": "CONTEXT_SIGNATURE_LASTS_TOO_LONG"
+      }
+    },
+    {
+      "name": "facts signed for another device key",
+      "call": "verify",
+      "signedContext": "eyJjbGllbnRJZCI6InJwX2RldmljZV9RVzV2ZEdobGNrVjRZVzF3YkdWTFpYa3hNZyIsImNvbnRleHQiOnsicGxhbiI6IlBybyIsInVzZXJJZCI6InUtNDIifSwiZXhwaXJlc0F0IjoiMjAyNi0xMi0wMVQxMDowMDowMFoifQ.167d957cc9fa305e546c983736dfbb805ebca56add19f0529c6cd70b50c83da5",
+      "now": "2026-12-01T09:00:00Z",
+      "expect": {
+        "error": "CONTEXT_SIGNATURE_FOR_ANOTHER_KEY"
       }
     },
     {
