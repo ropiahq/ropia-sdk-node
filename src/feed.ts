@@ -133,8 +133,7 @@ export class Feed {
       const backoff = Math.min(this.#retryMax, this.#retryBase * 2 ** Math.min(failures, 20));
       failures++;
       // Full jitter: a fleet that lost the same server must not return
-      // together. A delay Ropia asked for is a floor rather than an
-      // instruction to return at the same instant as everybody else.
+      // together, and a delay Ropia asked for is a floor, not an instant.
       return error.retryAfterMs === undefined
         ? Math.random() * backoff
         : error.retryAfterMs + Math.random() * this.#retryBase;
@@ -158,12 +157,8 @@ export class Feed {
         fallback = false;
         try {
           await this.#fetch();
-          // A ruleset that arrived is a ruleset that arrived, however it came.
           // The failure count is left alone on purpose: it counts streams that
-          // would not hold, and they are still not holding. Something between
-          // here and Ropia may pass plain requests and refuse streams forever,
-          // and a fleet behind it must not restart the shortest retry cycle
-          // every time the fetch works. Only a stream that carries clears it.
+          // would not hold, and only a stream that carries clears it.
           this.#host.online();
         } catch (cause) {
           if (this.#host.closed()) break;
@@ -179,9 +174,8 @@ export class Feed {
         if (this.#stream) {
           const opened = Date.now();
           wait = await this.#consume(() => {
-            // Sustained, not momentary: a stream that says the ruleset is
-            // current and then closes would otherwise reset the wait every
-            // time, and the backoff would never grow.
+            // Sustained, not momentary, or a stream that says the ruleset is
+            // current and then closes resets the wait and the backoff never grows.
             if (Date.now() - opened >= HEALTHY_AFTER_MS) failures = 0;
           });
         } else {
@@ -199,11 +193,8 @@ export class Feed {
         fallback = this.#stream && failures >= FETCH_AFTER_FAILURES;
       }
     }
-    // This feed is done, whether it closed or gave up for good. A proof still
-    // in flight belongs to the run that has just ended: it travels on the
-    // feed's own signal, which the client aborts before it waits here, and
-    // moving the generation first means a response that already arrived
-    // cannot be applied either.
+    // Moved first, so a response that already arrived cannot be applied: a
+    // proof in flight belongs to the run that has just ended.
     this.#generation++;
     await this.#proving;
   }
@@ -226,9 +217,8 @@ export class Feed {
       this.#resume = false;
       throw new RopiaError('RULESET_REJECTED', cause instanceof RulesetError ? cause.message : 'The ruleset could not be read.', { cause });
     }
-    // Only a document that actually became the rules in use proves anything
-    // about them. One that is ignored for being older leaves this process
-    // answering from patches nobody has checked, so the count stands.
+    // Only a document that became the rules in use proves anything about them;
+    // one ignored for being older leaves unchecked patches answering.
     if (this.#install(document)) this.#sinceProved = 0;
   }
 
@@ -255,9 +245,8 @@ export class Feed {
     const held = this.#host.held();
     if (held === undefined) return false;
     if (sameRules(held, document)) return true;
-    // The same version, holding different rules. Only a patch can produce
-    // that, and this process has been answering from something nobody else
-    // has. The published document is the one everybody agrees on.
+    // The same version holding different rules: only a patch does that, and
+    // the published document is the one everybody agrees on.
     this.#host.failed(new RopiaError(
       'RULESET_DIVERGED',
       `What this process held as ruleset version ${document.version} is not what Ropia published. It has been replaced.`,
@@ -311,7 +300,6 @@ export class Feed {
     this.#load(await response.text());
   }
 
-  /** Downloads one version from where the server said it is published. No credential is sent there. */
   /**
    * Checks what this process holds against the published document, and puts
    * it right if they differ.
@@ -321,8 +309,8 @@ export class Feed {
    *
    * @returns True when the rules now in use are ones this process verified.
    * @throws If the published document could not be reached or read. Failing
-   * to prove a ruleset is never a reason to stop serving one, so the only
-   * consequence is that the next attempt waits longer.
+   * to prove a set of rules is never a reason to stop serving one, so the
+   * only consequence is that the next attempt waits longer.
    */
   async #prove(generation: number): Promise<boolean> {
     if (this.#host.held() === undefined) return false;
@@ -331,17 +319,12 @@ export class Feed {
     const response = await this.#published(url);
     if (response.status !== 200) throw await rejection(response);
     const published = parseDocument(await response.text());
-    // Between asking and being answered, this feed may have moved to another
-    // environment or stopped for good. Another environment's versions start
-    // again from one, so they are not comparable with these; and a process
-    // that has stopped must not change its answers afterwards. Cancelling is
-    // not enough on its own: a response that already arrived still has to be
-    // turned away here.
+    // This feed may have moved environment or stopped while being answered,
+    // and cancelling alone does not turn away a response that already arrived.
     if (generation !== this.#generation || this.#host.closed()) return false;
     const verified = this.#install(published);
-    // Reset here, where the rules just compared are the rules in use. Left to
-    // the callback that settles this promise, it would credit whatever
-    // patches arrived in between, which nothing has checked.
+    // Reset here, where the rules just compared are the rules in use: later
+    // would credit patches that arrived in between and were never checked.
     if (verified) this.#sinceProved = 0;
     return verified;
   }
@@ -411,6 +394,7 @@ export class Feed {
     this.#adopt(document);
   }
 
+  /** Downloads one version from where the server said it is published. No credential is sent there. */
   async #download(url: string): Promise<void> {
     const response = await this.#published(url);
     if (response.status !== 200) {
@@ -536,9 +520,8 @@ export class Feed {
         touch();
         parser.push(decoder.decode(chunk, { stream: true }));
         for (const event of events) {
-          // One chunk can carry several events. Closing part-way through must
-          // stop the rest: they would otherwise move the version held, tell
-          // listeners, and put the client back online after it had closed.
+          // One chunk can carry several events, and closing part-way must stop
+          // the rest, or a closed client is told it is back online.
           if (this.#host.closed()) return 0;
           switch (event.event) {
             case 'ruleset':
@@ -575,9 +558,8 @@ export class Feed {
               try {
                 this.#adopt(applyPatch(held, patch));
               } catch (cause) {
-                // A patch that will not go on cleanly is worth saying out
-                // loud: carrying on would leave this process holding content
-                // nobody else has under a version everybody shares.
+                // Said out loud, because carrying on holds content nobody else
+                // has under a version everybody shares.
                 this.#resume = false;
                 throw new RopiaError(
                   'RULESET_REJECTED',
@@ -607,9 +589,8 @@ export class Feed {
               if (reason !== 'environment-changed') {
                 throw new RopiaError('CREDENTIAL_REVOKED', `This credential is no longer valid (${reason}).`, { fatal: true });
               }
-              // The next ruleset belongs to another environment, with its own
-              // versions. Anything still in flight for the one before it is
-              // no longer about this feed.
+              // The next ruleset belongs to another environment with its own
+              // versions, so anything in flight is no longer about this feed.
               this.#version = 0;
               this.#resume = false;
               this.#generation++;
@@ -617,9 +598,8 @@ export class Feed {
             }
             case 'reconnect': {
               const told = Number(payload(event)['afterMs']);
-              // What Ropia asks for is a floor, never a shortening, and never
-              // an instruction for every process it told to come back at the
-              // same instant.
+              // What Ropia asks for is a floor, never a shortening and never
+              // an instant for every process it told to come back.
               const floor = told >= 0 && told <= 60_000 ? told : 0;
               return floor + Math.random() * this.#retryBase;
             }
