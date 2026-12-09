@@ -9,7 +9,7 @@ import { flag, seal } from './ruleset.ts';
 
 const fake = connected();
 
-const device = { key: 'rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw', signingSecret: 'rp_sign_8Zb1nQ3kR7tVxLmPzWd4Yf6HjN0sCgAe2uKpTiOr5XQ' };
+const device = { key: 'rp_device_Qm9vdHN0cmFwRXhhbXBsZTEyMw', signingSecret: 'rp_sign_EXAMPLE_ONLY_not_a_real_signing_secret' };
 
 const content = {
   flags: [{ ...(flag('checkout', true) as object), availableOnDevices: true }, flag('admin-tools', true)],
