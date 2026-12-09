@@ -11,7 +11,9 @@ file must be true of to earn its commit.
 
 Before a file is committed, read it against this document. Every rule, not the
 ones that come to mind. A file that fails a rule is not committed until it
-passes, or until the exception is written in the file and says why.
+passes, or until the exception is written below in this document and says why.
+An exception never goes in the file itself: a note about an exception to this
+standard is written for people who have read it, and belongs beside it.
 
 The gate is per file, not per change. A file you touched for one line is read
 whole, because that is the moment its problems are cheapest to fix.
@@ -54,6 +56,14 @@ someone else would accept.
 - `src/client.ts` — the SDK's public surface. Every method reads the same
   private state, so any split scatters the object a caller holds across files
   that could still only change together.
+- `src/reporter.ts` — getting one batch to Ropia. The open window, the queue
+  of batches still to send, how long a refused one is kept and what closing
+  does to all three are one delivery policy. Moving a few lines into a helper
+  would not separate a concern, only hide half of one.
+- `src/telemetry.ts` — one window of counts. The counters, the bounds on each
+  of them and the handover that empties them all at once are defined against
+  each other: a window that transferred some counters and reset others would
+  report numbers that never existed together.
 
 ## 2. Documentation
 
@@ -146,6 +156,16 @@ await Promise.allSettled(clients.map(made => made.close()));
 ```
 
 Remove a comment the moment the behaviour it describes changes.
+**No comment over two lines.** Not a style preference: a fact that needs more
+than two is either several facts, where one of them is the one that matters,
+or it belongs in the doc block of the thing it describes, where a tooltip
+shows it. A comment sitting on a single property or argument is one line or
+none. This is checkable without taste:
+
+```
+awk '/^[[:space:]]*\/\//{if(!n)s=FNR;n++;next}{if(n){if(n>2)print FILENAME":"s" ("n" lines)";n=0}}' src/*.ts
+```
+
 
 ## 4. Fail fast, never hang
 
@@ -155,7 +175,11 @@ stuck job and an SDK fault into a stuck customer process.
 - Every wait has a stated end. A poll loop takes a timeout and throws a message
   naming what it waited for.
 - Every `fetch` carries `AbortSignal.timeout`. Node applies no short default,
-  so a server that accepts and never answers stalls for minutes.
+  so a server that accepts and never answers stalls for minutes. The one
+  exception is the stream in `src/feed.ts`, which is meant to stay open for
+  hours: it carries a watchdog reset by every byte instead, which bounds the
+  wait for the first bytes as well, where a deadline on the whole request
+  would end a stream that is working.
 - Stopping a process escalates. Ask politely, then force it, then stop waiting.
 - A resource is registered for release where it is created, not where the happy
   path ends. An error between the two must not leak it.
@@ -191,6 +215,15 @@ happen.
 
 No `any` on anything exported. Where an inert payload is genuinely untyped, its
 TSDoc says who is responsible for its shape.
+
+This repository is hand-formatted, and no formatter runs over it. Prettier
+cannot keep a one-line method body or a hand-wrapped argument list, so it
+grows every file here: `document.ts` by sixty lines, `evaluate.ts` by
+thirty-five, and several past the limit section 1 sets. `.prettierignore`
+holds the whole repository for that reason, and `.editorconfig` records the
+settings the source already follows — two spaces, LF, a final newline.
+Reformatting is a change to be decided, not something a stray command does on
+the way past.
 
 ## 6. Verification
 
