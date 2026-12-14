@@ -560,6 +560,33 @@ class Evaluation {
     const at = PLANS_FOLDED.indexOf(foldASCII(raw));
     return at < 0 ? undefined : PLANS[at];
   }
+
+  /** A config's value for this context's target, or `fallback` when the config is not in the document. */
+  config<T>(key: string, fallback: T): ConfigResult<T> {
+    const c = this.#index.configs.get(key);
+    if (c === undefined) return { value: fallback as Frozen<T>, reason: 'NOT_FOUND' };
+    if (c.overrides.length > 0) {
+      const targetId = this.targetId();
+      if (targetId !== '') {
+        for (const override of c.overrides) {
+          if (override.targetId === targetId) return { value: override.value as Frozen<T>, reason: 'TARGET_OVERRIDE' };
+        }
+      }
+    }
+    return { value: c.value as Frozen<T>, reason: 'ENVIRONMENT_DEFAULT' };
+  }
+
+  /** Whether this context's plan allows a feature. An unknown key is denied. */
+  entitlement(key: string): Result {
+    const e = this.#index.entitlements.get(key);
+    if (e === undefined) return { value: false, reason: 'NOT_FOUND' };
+    const override = overrideFor(e.overrides, this.targetId());
+    if (override !== undefined) return { value: override, reason: 'TARGET_OVERRIDE' };
+    if (!e.active) return { value: false, reason: 'INACTIVE' };
+    const plan = this.plan();
+    if (plan === undefined) return { value: false, reason: 'PLAN_UNKNOWN' };
+    return { value: e.planAccess[plan] === true, reason: 'PLAN_ACCESS' };
+  }
 }
 
 /**
@@ -587,8 +614,8 @@ export class Evaluator {
   /** @internal */ readonly flags = new Map<string, Flag>();
   /** @internal */ readonly segments = new Map<string, Segment>();
   /** @internal */ readonly targetPlans = new Map<string, string>();
-  readonly #configs = new Map<string, Config>();
-  readonly #entitlements = new Map<string, Entitlement>();
+  /** @internal */ readonly configs = new Map<string, Config>();
+  /** @internal */ readonly entitlements = new Map<string, Entitlement>();
   readonly #killSwitches = new Map<string, string>();
   readonly #autoDisableAt: number;
 
@@ -600,8 +627,8 @@ export class Evaluator {
   constructor(document: RulesetDocument) {
     this.document = document;
     for (const f of document.flags) this.flags.set(f.flagKey, f);
-    for (const c of document.configs) this.#configs.set(c.configKey, c);
-    for (const e of document.entitlements) this.#entitlements.set(e.entitlementKey, e);
+    for (const c of document.configs) this.configs.set(c.configKey, c);
+    for (const e of document.entitlements) this.entitlements.set(e.entitlementKey, e);
     for (const k of document.killSwitches) this.#killSwitches.set(k.killSwitchKey, k.state);
     for (const s of document.segments) this.segments.set(s.id, s);
     for (const t of document.targets) this.targetPlans.set(t.targetId, t.plan);
@@ -616,9 +643,20 @@ export class Evaluator {
     }
   }
 
+  /**
+   * Answers any number of questions about one context, working its facts out
+   * once and remembering the flags and segments it has already decided.
+   * Asking this evaluator directly starts again for every question.
+   *
+   * @internal
+   */
+  for(context: Context | null | undefined): Evaluation {
+    return new Evaluation(this, context);
+  }
+
   /** `fallback` is returned only when the flag is not in the document. */
   flag(key: string, context: Context | null | undefined, fallback: boolean): FlagResult {
-    return new Evaluation(this, context).flag(key, fallback, undefined);
+    return this.for(context).flag(key, fallback, undefined);
   }
 
   /**
@@ -628,7 +666,7 @@ export class Evaluator {
   exposure(key: string, context: Context | null | undefined): { unit: string; subjectId: string; runId: string } | undefined {
     const experiment = this.flags.get(key)?.experiment;
     if (experiment === undefined || experiment === null) return undefined;
-    const subjectId = new Evaluation(this, context).subject(experiment.exposureUnit);
+    const subjectId = this.for(context).subject(experiment.exposureUnit);
     if (subjectId === undefined) return undefined;
     // Which run of the experiment this was. A report may wait a day to be
     // delivered, and another run can be live on this flag by then.
@@ -637,18 +675,9 @@ export class Evaluator {
 
   /** A config's value for the context's target, or `fallback` when the config is not in the document. */
   config<T>(key: string, context: Context | null | undefined, fallback: T): ConfigResult<T> {
-    const c = this.#configs.get(key);
-    if (c === undefined) return { value: fallback as Frozen<T>, reason: 'NOT_FOUND' };
-    if (c.overrides.length > 0) {
-      const targetId = new Evaluation(this, context).targetId();
-      if (targetId !== '') {
-        for (const override of c.overrides) {
-          if (override.targetId === targetId) return { value: override.value as Frozen<T>, reason: 'TARGET_OVERRIDE' };
-        }
-      }
-    }
-    return { value: c.value as Frozen<T>, reason: 'ENVIRONMENT_DEFAULT' };
+    return this.for(context).config(key, fallback);
   }
+
 
   /**
    * Whether a customer's plan allows a feature.
@@ -659,16 +688,9 @@ export class Evaluator {
    * @returns Whether it is allowed, and why. An unknown key is denied.
    */
   entitlement(key: string, context: Context | null | undefined): Result {
-    const e = this.#entitlements.get(key);
-    if (e === undefined) return { value: false, reason: 'NOT_FOUND' };
-    const evaluation = new Evaluation(this, context);
-    const override = overrideFor(e.overrides, evaluation.targetId());
-    if (override !== undefined) return { value: override, reason: 'TARGET_OVERRIDE' };
-    if (!e.active) return { value: false, reason: 'INACTIVE' };
-    const plan = evaluation.plan();
-    if (plan === undefined) return { value: false, reason: 'PLAN_UNKNOWN' };
-    return { value: e.planAccess[plan] === true, reason: 'PLAN_ACCESS' };
+    return this.for(context).entitlement(key);
   }
+
 
   /** Whether the guarded path is blocked: true while the switch is triggered. */
   killSwitch(key: string): Result {
