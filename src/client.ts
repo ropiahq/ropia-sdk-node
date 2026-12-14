@@ -86,14 +86,21 @@ export class Ropia {
    * Starts the background connection. Resolves true once a ruleset is held.
    * Resolves false if none arrives within `connectTimeoutMs`, while the SDK
    * keeps trying in the background, and at once if Ropia refuses the
-   * credential, since retrying cannot help that. It never rejects: an
-   * application starts whether or not Ropia is reachable.
+   * credential, since retrying cannot help that. Either way `status.lastError`
+   * says why; closing the client resolves it false too, which is no failure
+   * and sets nothing. It never rejects: an application starts whether or not
+   * Ropia is reachable.
    */
   connect(): Promise<boolean> {
     if (this.#startup !== undefined) return this.#startup;
     if (this.#closed) return Promise.resolve(false);
     this.#startup = new Promise<boolean>(resolve => {
-      const timer = setTimeout(() => this.#settle(false), this.#connectTimeout);
+      const timer = setTimeout(() => {
+        // The timer can beat the failure that caused it, and a false with
+        // nothing in status.lastError leaves the caller no way to say why.
+        if (this.#lastError === null) this.#failed(new RopiaError('NETWORK', 'Ropia did not answer in time.'));
+        this.#settle(false);
+      }, this.#connectTimeout);
       this.#settle = ready => {
         clearTimeout(timer);
         this.#settle = () => {};
