@@ -106,18 +106,21 @@ export function deviceAnswers(
 ): DeviceAnswers {
   const document = evaluator.document;
   const now = options.now ?? new Date();
+  // One of these for the whole set, not one per key: it reads the context
+  // once and remembers the flags and segments it has already decided.
+  const about = evaluator.for(context);
   const flags: Record<string, DeviceAnswer> = {};
   for (const flag of document.flags) {
     // Only a literal true lets a key leave the server. A document that says
     // anything else about a key says nothing this may act on.
     if (flag.availableOnDevices !== true) continue;
-    flags[flag.flagKey] = answerOf(evaluator.flag(flag.flagKey, context, false));
+    flags[flag.flagKey] = answerOf(about.flag(flag.flagKey, false, undefined));
   }
   const configs: Record<string, DeviceConfigAnswer> = {};
   for (const config of document.configs) {
     if (config.availableOnDevices !== true) continue;
     try {
-      const result = evaluator.config<unknown>(config.configKey, context, null);
+      const result = about.config<unknown>(config.configKey, null);
       configs[config.configKey] = { reason: result.reason, value: result.value };
     } catch {
       configs[config.configKey] = { reason: 'ERROR', value: null };
@@ -134,7 +137,7 @@ export function deviceAnswers(
     for (const entitlement of document.entitlements) {
       if (entitlement.availableOnDevices !== true) continue;
       try {
-        entitlements[entitlement.entitlementKey] = answerOf(evaluator.entitlement(entitlement.entitlementKey, context));
+        entitlements[entitlement.entitlementKey] = answerOf(about.entitlement(entitlement.entitlementKey));
       } catch {
         entitlements[entitlement.entitlementKey] = { reason: 'ERROR', ruleId: null, value: false, variantId: null };
       }
