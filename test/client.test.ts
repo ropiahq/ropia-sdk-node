@@ -40,6 +40,29 @@ test('answers with fallbacks until a ruleset arrives, then from the ruleset', as
   assert.ok(!Number.isNaN(Date.parse(headers['x-ropia-runtime-started-at'] as string)));
   assert.equal(headers['last-event-id'], undefined);
 });
+test('connect answers false with a reason when no ruleset arrives in time', async () => {
+  // The stream opens and then says nothing, so no failure of its own can
+  // explain the false: only the timeout can.
+  fake.server.onStream = (_, response) => void FakeRopia.open(response);
+  const ropia = fake.client({ connectTimeoutMs: 50 });
+  const heard: string[] = [];
+  ropia.on('error', error => void heard.push(error.code));
+  assert.equal(await ropia.connect(), false);
+  assert.equal(ropia.status.lastError?.code, 'NETWORK');
+  assert.equal(ropia.status.lastError?.fatal, false);
+  assert.equal(ropia.status.connected, false);
+  assert.deepEqual(heard, ['NETWORK']);
+});
+
+test('closing while connecting answers false and invents no failure', async () => {
+  fake.server.onStream = (_, response) => void FakeRopia.open(response);
+  const ropia = fake.client({ connectTimeoutMs: 5000 });
+  const connecting = ropia.connect();
+  await ropia.close();
+  assert.equal(await connecting, false);
+  assert.equal(ropia.status.lastError, null);
+});
+
 test('reports maintenance with what to answer', async () => {
   const maintenanceMode = { autoDisableAt: null, config: { httpResponse: '503 Service Unavailable', maintenanceMessage: 'Back soon', retryAfterSeconds: 120 }, status: 'active' };
   fake.server.onStream = (stream, response) => {
