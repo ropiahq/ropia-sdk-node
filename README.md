@@ -67,7 +67,7 @@ const limit = ropia.config('upload-limit-mb', 25, context);
 
 if (!ropia.isAllowed('sso', context)) return forbidden();
 
-if (ropia.isKilled('payments-provider-b')) return useProviderA();
+if (ropia.isKilled('ks_payments_provider_b')) return useProviderA();
 
 const maintenance = ropia.maintenance();
 if (maintenance.refuseRequests) {
