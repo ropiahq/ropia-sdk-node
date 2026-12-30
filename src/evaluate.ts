@@ -29,8 +29,10 @@ export type Reason =
   | 'ENVIRONMENT_DEFAULT'
   | 'INACTIVE'
   | 'PLAN_ACCESS'
+  | 'PLAN_MISSING'
   | 'PLAN_UNKNOWN'
   | 'KILL_SWITCH'
+  | 'RULES_TOO_OLD'
   | 'MAINTENANCE';
 
 
@@ -78,7 +80,6 @@ function lineFor(percentage: number): number {
   return percentage * (HASH_SPACE / 100);
 }
 const MAX_SEGMENT_DEPTH = 10;
-const PLANS = ['Free', 'Pro', 'Enterprise'] as const;
 const NO_CONTEXT: Context = Object.freeze({});
 
 /** Thrown inside an evaluation when the document uses a value this SDK does not know. */
@@ -140,8 +141,6 @@ export function point(namespace: string, flagKey: string, salt: string, unit: st
   return ((sum.readUInt32BE(0) % HASH_SPACE) * 7296 + (sum.readUInt32BE(4) % HASH_SPACE)) % HASH_SPACE;
 }
 
-const PLANS_FOLDED = PLANS.map(foldASCII);
-
 /**
  * Finds the value set for one customer, which wins over every rule.
  *
@@ -163,27 +162,12 @@ class Evaluation {
   readonly #context: Context;
   #paths: Map<string, unknown> | null | undefined;
   #target: string | undefined;
-  /**
-   * What this evaluation has already worked out, so a flag or a segment that
-   * several others depend on is decided once rather than once per path to it.
-   * Both are emptied with the evaluation, because both depend on the context.
-   */
   readonly #flagMemo = new Map<string, FlagResult>();
-  /**
-   * A segment's answer and how far below it the work actually reached, as a
-   * height rather than an absolute depth. An answer worked out near the top
-   * cannot simply be reused further down: the same subtree would cross the
-   * depth limit there and answer differently. Keeping the height is what lets
-   * the two be told apart.
-   */
+  /** Keeps the height too: nearer the depth limit, the same segment can answer differently. */
   readonly #segmentMemo = new Map<string, { inIt: boolean; height: number }>();
   /** The deepest level the subtree being worked out has reached. */
   #reached = 0;
-  /**
-   * Set while a cycle or the depth limit ended a chain early. Such an answer
-   * depends on how it was reached rather than on the context alone, so it is
-   * returned but never remembered.
-   */
+  /** Set when a cycle or the depth limit cut a chain; such an answer is never remembered. */
   #truncated = false;
 
   /**
@@ -553,12 +537,8 @@ class Evaluation {
     return undefined;
   }
 
-  /** The caller's plan: the context's own, else the registered target's. */
   plan(): string | undefined {
-    const raw = stringify(this.#context['plan']) ?? this.#index.targetPlans.get(this.targetId());
-    if (raw === undefined) return undefined;
-    const at = PLANS_FOLDED.indexOf(foldASCII(raw));
-    return at < 0 ? undefined : PLANS[at];
+    return stringify(this.#context['plan']) ?? this.#index.targetPlans.get(this.targetId());
   }
 
   /** A config's value for this context's target, or `fallback` when the config is not in the document. */
@@ -584,8 +564,9 @@ class Evaluation {
     if (override !== undefined) return { value: override, reason: 'TARGET_OVERRIDE' };
     if (!e.active) return { value: false, reason: 'INACTIVE' };
     const plan = this.plan();
-    if (plan === undefined) return { value: false, reason: 'PLAN_UNKNOWN' };
-    return { value: e.planAccess[plan] === true, reason: 'PLAN_ACCESS' };
+    if (plan === undefined) return { value: false, reason: 'PLAN_MISSING' };
+    const included = this.#index.planAccess.get(key)?.get(foldASCII(plan));
+    return included === undefined ? { value: false, reason: 'PLAN_UNKNOWN' } : { value: included, reason: 'PLAN_ACCESS' };
   }
 }
 
@@ -616,6 +597,8 @@ export class Evaluator {
   /** @internal */ readonly targetPlans = new Map<string, string>();
   /** @internal */ readonly configs = new Map<string, Config>();
   /** @internal */ readonly entitlements = new Map<string, Entitlement>();
+  /** @internal */
+  readonly planAccess = new Map<string, Map<string, boolean>>();
   readonly #killSwitches = new Map<string, string>();
   readonly #autoDisableAt: number;
 
@@ -628,7 +611,11 @@ export class Evaluator {
     this.document = document;
     for (const f of document.flags) this.flags.set(f.flagKey, f);
     for (const c of document.configs) this.configs.set(c.configKey, c);
-    for (const e of document.entitlements) this.entitlements.set(e.entitlementKey, e);
+    for (const e of document.entitlements) {
+      this.entitlements.set(e.entitlementKey, e);
+      const access = Object.entries(e.planAccess).map(([plan, included]) => [foldASCII(plan), included === true] as const);
+      this.planAccess.set(e.entitlementKey, new Map(access));
+    }
     for (const k of document.killSwitches) this.#killSwitches.set(k.killSwitchKey, k.state);
     for (const s of document.segments) this.segments.set(s.id, s);
     for (const t of document.targets) this.targetPlans.set(t.targetId, t.plan);
