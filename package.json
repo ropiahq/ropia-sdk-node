@@ -1,6 +1,6 @@
 {
   "name": "@ropia/node",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ropia server SDK for Node.js: flags, configs, entitlements, kill switches and maintenance mode, evaluated locally.",
   "license": "MIT",
   "author": "Muhammed Ogunsanya",
