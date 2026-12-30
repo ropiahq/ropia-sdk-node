@@ -5,11 +5,7 @@
  */
 export class RopiaError extends Error {
   override name = 'RopiaError';
-  /**
-   * Ropia's own error code, `HTTP_<status>` where its reply carried none, or
-   * one of NETWORK, PROTOCOL, STREAM_CLOSED, STREAM_IDLE, RULESET_REJECTED,
-   * RULESET_DIVERGED, DOWNLOAD_FAILED, CREDENTIAL_REVOKED.
-   */
+  /** NETWORK, PROTOCOL, STREAM_CLOSED and the like, or Ropia's own code, or `HTTP_<status>`. */
   readonly code: string;
   /** The HTTP status Ropia answered with, when the error came from a reply. */
   readonly status: number | undefined;
