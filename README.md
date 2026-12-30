@@ -291,8 +291,23 @@ With
 variant, so the console can show and export an experiment's results. That
 sends the `userId`, `sessionId` or `targetId` the experiment splits by, and
 only for flags running an experiment. These identify your own users, so turn
-this on only if you may share them with Ropia. Ropia keeps these records from
-Production only, and deletes them 90 days after the experiment ends.
+this on only if you may share them with Ropia. Ropia deletes these records 90
+days after the experiment ends.
+
+To see which variant did better, give the experiment a goal in the console,
+such as `signed-up`, and say when somebody reaches it:
+
+```ts
+ropia.track('signed-up', { sessionId });
+```
+
+Pass the same id you checked the flag with, or Ropia cannot tell it is the same
+person. Someone who gets an account partway through has no `userId` before it,
+so split that experiment by session and keep the `sessionId` in a cookie.
+`track` sends the id of everyone who reaches the goal while the experiment
+runs. Ropia deletes those it never saw get a variant after two days.
+Call it on your server: the browser SDK has no `track`, because anyone can fake
+what a browser sends.
 
 Each record says which run of the experiment it belongs to. A report can be
 held for up to a day when Ropia cannot be reached, and by then you may have
@@ -329,7 +344,7 @@ never slows down or fails a check.
 | `retryBaseMs`, `retryMaxMs` | `1000`, `60000` | The ceiling on the wait before reconnecting, and the most that ceiling may reach. Each wait is a random time between zero and the ceiling, which doubles after every failure. A wait Ropia itself asks for can be longer than `retryMaxMs`. |
 | `reportUsage` | `true` | Send the counts described above. |
 | `reportAttributeNames` | `false` | Also send the names and types of your context's attributes, never their values. Off by default: a context key can itself be a person. |
-| `recordExperimentAssignments` | `false` | Also send which user got which variant. This carries your users' ids. |
+| `recordExperimentAssignments` | `false` | Also send which user got which variant, and who reached its goal. This carries your users' ids. |
 | `device` | none | `{ key, signingSecret }` from the console, for `signedContextForDevice`. |
 
 ## Giving a page its answers
