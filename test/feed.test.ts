@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { RopiaError } from '../src/errors.ts';
 import { FakeRopia } from './fake-ropia.ts';
 import { connected } from './connected.ts';
@@ -201,9 +201,6 @@ test('a delay the fallback was given is waited out before anything else is tried
   await new Promise(resolve => setTimeout(resolve, 1500));
   await ropia.close();
 
-  // Whenever the fallback asked for a second, nothing may be tried inside it.
-  // Measured across the whole run rather than from one moment, because the
-  // run is already in flight by the time a test can look at it.
   const attempts = [...streams, ...fetched].sort((a, b) => a - b);
   for (const at of fetched) {
     const tooSoon = attempts.filter(other => other > at && other - at < 800);
@@ -214,9 +211,6 @@ test('a delay the fallback was given is waited out before anything else is tried
 });
 
 test('a fallback that works does not shorten the wait for a stream that does not', async () => {
-  // Something on the path passes plain requests and refuses streams. The
-  // stream backoff must keep growing: a fleet behind such a proxy would
-  // otherwise restart the shortest retry cycle every time the fetch worked.
   const streams: number[] = [];
   fake.server.onStream = (_, response) => {
     streams.push(Date.now());
@@ -259,8 +253,43 @@ test('a reconnect Ropia asked for is waited out in full, and not by everyone at 
   for (const gap of gaps) {
     assert.ok(gap >= 110, `a reconnect came back after ${gap}ms, inside the 120ms Ropia asked for`);
   }
-  // Spread: everyone told to return after the same delay must not return
-  // together. Four or more draws landing within ten milliseconds of each
-  // other across a two-hundred millisecond spread does not happen.
   assert.ok(Math.max(...gaps) - Math.min(...gaps) > 10, `every reconnect waited ${gaps[0]}ms exactly`);
+});
+
+test('drops spread over a long life do not add up to a stream that will not hold', { timeout: 5000 }, async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    fake.server.onStream = (stream, response) => {
+      FakeRopia.open(response);
+      if (fake.server.streams.length === 1) stream.send('ruleset', seal(1, { flags: [flag('checkout', true)] }), 1);
+      else stream.send('ruleset-current', '{"version":1}', 1);
+    };
+    const ropia = fake.client();
+    await ropia.connect();
+    for (let drop = 1; drop <= 5; drop++) {
+      const stream = await fake.server.stream(drop);
+      await until(() => ropia.status.connected, `stream ${drop} to carry`);
+      // Quiet but alive for longer than it takes to count as healthy.
+      mock.timers.tick(31_000);
+      stream.send('heartbeat', '{"version":1}');
+      stream.end();
+    }
+    await fake.server.stream(6);
+    assert.equal(fake.server.fetches.length, 0, 'it gave up on streams that had been working');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a stream that greets and closes is not one that holds', async () => {
+  fake.server.onStream = (stream, response) => {
+    FakeRopia.open(response);
+    stream.send('ruleset', seal(1, { flags: [flag('checkout', true)] }), 1);
+    stream.send('heartbeat', '{"version":1}');
+    stream.end();
+  };
+  fake.server.onFetch = (_, response) => response.writeHead(304).end();
+  await fake.client().connect();
+  await until(() => fake.server.fetches.length > 0, 'the plain fetch to be tried');
+  assert.ok(fake.server.streams.length >= 3, 'it gave up on streams too early');
 });
