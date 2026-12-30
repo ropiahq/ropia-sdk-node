@@ -118,12 +118,50 @@ Every SDK provides these, named exactly this way.
 | `isOn(key, context?, whenUnknown = false)` | whether this flag is on for this context | `whenUnknown` |
 | `config(key, whenUnknown, context?)` | the config's value | `whenUnknown` |
 | `isAllowed(key, context?)` | whether this context may use the entitlement | `false` |
-| `isKilled(key)` | whether the guarded path is blocked | `false` |
+| `isKilled(key, blockUnlessCheckedWithinMs?)` | whether the guarded path is blocked | `false`, or `true` where that limit is given |
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse |
 
 Each of the first three has a `…Detail` twin taking the same arguments and
 returning the value plus its reason: `isOnDetail`, `configDetail`,
 `isAllowedDetail`.
+
+`isKilled` has `isKilledDetail`, which returns the value, the reason, and
+`rulesAgeMs`: how long ago Ropia said the rules held are the newest, or null.
+
+**A false from `isKilled` is not permission.** It means "off" or "not known",
+and an application that would rather stop than guess passes
+`blockUnlessCheckedWithinMs`. Then only a switch that exists, is not triggered,
+and was confirmed that recently answers false. A triggered switch answers true
+at any age. The reasons are `KILL_SWITCH`, `NOT_FOUND` and `RULES_TOO_OLD`. It
+is one option, not a fallback and an age, because either alone leaves a way to
+run on a guess. A limit that is not a number blocks.
+
+**Confirmed means Ropia said so, and never that something arrived.** Rules can
+arrive from a relay that is cut off, from a published copy that is late, or in
+a message that sat unread. So Ropia says it in so many words, in the header
+`X-Ropia-Checked` on `/v1/sdk/delivery`, `/ruleset` and `/stream`, and in the
+`checked` field of every heartbeat:
+
+```
+<environmentKey> <version> <ms>
+```
+
+That version was the newest of that environment, `ms` milliseconds after the
+request arrived. It is negative when that was known before the request came.
+
+- Take it only when the environment and the version are the ones held. An older
+  version means Ropia's database was put back to an earlier day, and the rules
+  held are ones it no longer has. Once taken, it stands for newer rules in the
+  same environment; another environment starts at not known.
+- Count from when the request was **sent**, never from when a message was read,
+  and never later than now. Keep the newest.
+- Take the larger of the wall clock's answer and the steady clock's. At a
+  heartbeat, if the two have parted by more than five seconds since the stream
+  was asked for, open the stream again: the machine slept or was told the time.
+- Where nothing is said, the age is null. An older relay or server says nothing.
+- A client that polls asks `/v1/sdk/delivery` every round, and downloads from
+  the address it names. The published pointer cannot say that a copy is late or
+  that the credential has moved.
 
 `isAllowed` takes no fallback of its own: an entitlement that is unknown, or
 that cannot be decided, is denied in every SDK.
@@ -177,7 +215,8 @@ key Ropia does not know and one it could not decide.
 
 ### Status
 
-`connected`, `gaveUp`, `closed`, `version`, `publishedAt`, `lastError`.
+`connected`, `gaveUp`, `closed`, `version`, `publishedAt`, `checkedAt`,
+`lastError`. `checkedAt` is when Ropia last said that version is the newest.
 `gaveUp` is true once the SDK has stopped trying and something must change.
 
 ## Changing it
