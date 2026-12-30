@@ -269,10 +269,6 @@ export interface Changes<T> {
 /** Turns version `base` of a document into `version`. A collection that did not change is absent. */
 export interface RulesetPatch {
   base: number;
-  /**
-   * The checksum of the document this patch was worked out from. Holding a
-   * different document at that version means this patch is for something else.
-   */
   baseChecksum?: string;
   checksum: string;
   configs?: Changes<Config>;
