@@ -28,7 +28,7 @@ test('answers with fallbacks until a ruleset arrives, then from the ruleset', as
   assert.deepEqual(ropia.isOnDetail('checkout'), { value: true, reason: 'ELIGIBLE' });
   assert.equal(ropia.isKilled('payments'), true);
   assert.equal(ropia.isKilled('unknown'), false);
-  assert.deepEqual({ ...ropia.status, lastError: null }, { connected: true, gaveUp: false, closed: false, version: 3, publishedAt: '2026-11-04T10:00:00.123Z', lastError: null });
+  assert.deepEqual({ ...ropia.status, checkedAt: null, lastError: null }, { connected: true, gaveUp: false, closed: false, version: 3, publishedAt: '2026-11-04T10:00:00.123Z', checkedAt: null, lastError: null });
 
   const { headers } = (await fake.server.stream(1)).request;
   assert.equal(headers.authorization, 'Basic ' + Buffer.from('rp_client_test:rp_secret_test').toString('base64'));
