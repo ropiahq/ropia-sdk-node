@@ -1,5 +1,6 @@
 export { Ropia } from './client.ts';
 export { RopiaError } from './errors.ts';
+export type { KillSwitchOptions, KillSwitchResult } from './kill-switch.ts';
 export type { Context, Maintenance, RopiaEvents, RopiaOptions, RopiaStatus } from './types.ts';
 export type { ConfigResult, FlagResult, Reason, Result } from './evaluate.ts';
 export { REFRESH_AFTER_SECONDS } from './device-answers.ts';
