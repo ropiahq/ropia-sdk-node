@@ -27,7 +27,7 @@ export interface DeviceMaintenance {
 
 /**
  * What an app on a user's device is given. `POST /v1/device/resolve` answers
- * with this and `answersForDevice` builds the identical thing, so a page that
+ * with this and `answersForDevice` builds the same thing, so a page that
  * starts from one can refresh from the other.
  *
  * `entitlements` is null, never empty, where the facts about this user are
@@ -44,6 +44,8 @@ export interface DeviceAnswers {
   killSwitches: Record<string, boolean>;
   maintenance: DeviceMaintenance;
   refreshAfterSeconds: number;
+  rulesAgeMs?: number | null;
+  rulesCheckedAt?: string | null;
   version: number;
 }
 
