@@ -40,7 +40,19 @@
         "entitlementKey": "audit_export",
         "overrides": [],
         "planAccess": {
-          "Enterprise": true
+          "Enterprise": true,
+          "Free": false,
+          "Pro": false
+        }
+      },
+      {
+        "active": true,
+        "entitlementKey": "priority_support",
+        "overrides": [],
+        "planAccess": {
+          "2027": true,
+          "growth-annual": true,
+          "starter": false
         }
       }
     ],
@@ -174,7 +186,7 @@
       }
     },
     {
-      "name": "a plan absent from planAccess is denied",
+      "name": "a plan that does not include it is denied",
       "call": "entitlement",
       "key": "audit_export",
       "context": {
@@ -223,7 +235,55 @@
       }
     },
     {
-      "name": "a plan that is not Free, Pro or Enterprise is unknown",
+      "name": "a plan the workspace added grants",
+      "call": "entitlement",
+      "key": "priority_support",
+      "context": {
+        "plan": "Growth-Annual"
+      },
+      "expect": {
+        "value": true,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "a plan the workspace added denies",
+      "call": "entitlement",
+      "key": "priority_support",
+      "context": {
+        "plan": "starter"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "a plan whose key is a number is matched as text",
+      "call": "entitlement",
+      "key": "priority_support",
+      "context": {
+        "plan": 2027
+      },
+      "expect": {
+        "value": true,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "the long s is matched as an s",
+      "call": "entitlement",
+      "key": "priority_support",
+      "context": {
+        "plan": "ſtarter"
+      },
+      "expect": {
+        "value": false,
+        "reason": "PLAN_ACCESS"
+      }
+    },
+    {
+      "name": "a plan the workspace does not have is unknown",
       "call": "entitlement",
       "key": "advanced_reporting",
       "context": {
@@ -248,7 +308,7 @@
       }
     },
     {
-      "name": "no plan and no registered target is unknown",
+      "name": "no plan and no registered target is missing",
       "call": "entitlement",
       "key": "advanced_reporting",
       "context": {
@@ -256,17 +316,17 @@
       },
       "expect": {
         "value": false,
-        "reason": "PLAN_UNKNOWN"
+        "reason": "PLAN_MISSING"
       }
     },
     {
-      "name": "no context at all is unknown",
+      "name": "no context at all is missing",
       "call": "entitlement",
       "key": "advanced_reporting",
       "context": {},
       "expect": {
         "value": false,
-        "reason": "PLAN_UNKNOWN"
+        "reason": "PLAN_MISSING"
       }
     }
   ]
