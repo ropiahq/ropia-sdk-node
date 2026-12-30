@@ -50,16 +50,7 @@ test('refuses a patch worked out from a document it does not hold', () => {
   assert.throws(() => applyPatch(held, parsePatch(elsewhere)), /different version 1/);
 });
 
-/**
- * What a patch is NOT checked for, written down so it cannot be forgotten.
- *
- * A whole document is proved against its checksum, by hashing the bytes as
- * they arrived. A patch cannot be proved the same way: the document it makes
- * was never received as bytes, and rebuilding those bytes means agreeing a
- * canonical form across every SDK first. Until that exists, the content a
- * patch produces is taken on trust from the server that sent it, and this
- * test fails the moment that changes.
- */
+// A known gap: a patched document has no bytes to hash, so its content is trusted.
 test('takes the content a patch produces on trust', () => {
   const held = parseDocument(seal(1, { flags: [flag('f', false)] }));
   const offAtVersion2 = parseDocument(seal(2, { flags: [flag('f', false)] }));
@@ -92,11 +83,6 @@ test('refuses a document whose fields are not the types it reads', () => {
 });
 
 test('a key one document simply does not have is not answered by the prototype', () => {
-  // The proof a patched ruleset rests on is this comparison. Reading the
-  // other side's key without checking it owns it walks the prototype chain,
-  // so a missing key can be answered by `Object.prototype` and look like an
-  // empty object. `JSON.parse` makes `__proto__` an ordinary own key, so
-  // both of these are plain parsed JSON with one key each.
   const config = (value: string): string => seal(4, { configs: [JSON.parse(`{"configKey":"limits","overrides":[],"value":${value}}`)] });
   const held = parseDocument(config('{"__proto__":{}}'));
   const published = parseDocument(config('{"x":1}'));
