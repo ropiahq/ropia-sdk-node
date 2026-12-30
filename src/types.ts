@@ -8,10 +8,7 @@ export type Context = Readonly<Record<string, unknown>>;
  * `app.name` are needed; everything else has a working default.
  */
 export interface RopiaOptions {
-  /**
-   * Where Ropia is. Defaults to `https://api.ropia.co`. Pass it only to reach
-   * a relay running inside your network, or a Ropia you host yourself.
-   */
+  /** Defaults to `https://api.ropia.co`. */
   baseUrl?: string;
   /** The Client ID of an SDK credential from the Ropia console. */
   clientId: string;
@@ -28,27 +25,11 @@ export interface RopiaOptions {
     /** Where this copy runs, such as `eu-west-1`. Shown in the console. */
     region?: string;
   };
-  /**
-   * A device key from the console and its signing secret, for signing the
-   * facts a page is given. Only needed for `signedContextForDevice`.
-   *
-   * The key is public and goes into the page. The signing secret never does:
-   * it is what tells Ropia the facts came from you.
-   */
+  /** `signingSecret` stays on your server; only `key` goes into the page. */
   device?: { key: string; signingSecret: string };
-  /**
-   * The slug or key of the environment this process is meant to run against.
-   * The credential decides the environment; this only catches a credential
-   * set up in the wrong place.
-   */
+  /** The environment's slug or key. A credential for another environment is refused. */
   environment?: string;
-  /**
-   * Hold a stream open, which is the default, or use `'poll'` to ask on an
-   * interval instead. A stream is how a kill switch or maintenance mode
-   * reaches this process at once; with `'poll'` they arrive with the next
-   * request. Ask on an interval only where a connection cannot be held open,
-   * such as a function that runs once per request.
-   */
+  /** Default `'stream'`. With `'poll'`, a kill switch arrives only with the next request. */
   updates?: 'poll' | 'stream';
   /** How long between requests when `updates` is `'poll'`. Default 30 s. */
   pollIntervalMs?: number;
@@ -56,38 +37,15 @@ export interface RopiaOptions {
   connectTimeoutMs?: number;
   /** A stream silent for this long is reopened. Default 45 s: three missed heartbeats. */
   idleTimeoutMs?: number;
-  /**
-   * The ceiling on the first wait before reconnecting, which doubles after
-   * every failure. Default 1 s. Each wait is a random time between zero and
-   * that ceiling, so a fleet that lost the same server does not all return at
-   * once.
-   */
+  /** Default 1000 ms. Doubles after every failure; each wait is random, up to that. */
   retryBaseMs?: number;
   /** The largest that ceiling can reach. Default 60 s. */
   retryMaxMs?: number;
-  /**
-   * Report how often each flag was checked, which is the default: a minute
-   * after connecting, then every five minutes, and when the client closes.
-   * Only counts, how long a check took and the names of context attributes
-   * are sent: never a context value, user id or target id.
-   */
+  /** On by default. Sends counts and timings, and no ids unless `recordExperimentAssignments` is on. */
   reportUsage?: boolean;
-  /**
-   * Also report which user was shown which version of an experiment, so the
-   * console can show and export them. Off by default: it sends the
-   * `userId`, `sessionId` or `targetId` the experiment assigns by, which
-   * identifies your end users. Turn it on only if you may share those ids.
-   */
+  /** Off by default: it sends the ids experiments assign by, which identify your end users. */
   recordExperimentAssignments?: boolean;
-  /**
-   * Also report the names and types of the attributes your contexts carry, so
-   * the console can tell you a rule is matching on something nothing sends.
-   * Off by default: a context key is a name to the application that wrote it
-   * and an identifier to anything that reads it, and
-   * `{ members: { 'alice@example.com': true } }` is an ordinary shape. Nothing
-   * can tell the two apart, so this is yours to turn on once you know your own
-   * keys are not your users.
-   */
+  /** Off by default: an attribute key can itself identify a user, such as an email. */
   reportAttributeNames?: boolean;
   /** Send the credential over plain HTTP to a host that is not this machine. */
   allowInsecureHttp?: boolean;
@@ -108,6 +66,8 @@ export interface RopiaStatus {
   version: number | null;
   /** When Ropia published the rules in use, as an ISO 8601 UTC timestamp, or null before the first ones. */
   publishedAt: string | null;
+  /** ISO 8601 UTC, or null. Judge how fresh the rules are by this, not `publishedAt`. */
+  checkedAt: string | null;
   /** The last failure. Cleared on the next successful contact, and null when nothing has failed. */
   lastError: RopiaError | null;
 }
