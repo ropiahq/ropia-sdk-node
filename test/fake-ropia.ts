@@ -27,10 +27,6 @@ export class FakeRopia {
   readonly published = new Map<string, string>();
   readonly downloads: IncomingMessage[] = [];
   readonly #server: Server;
-  /**
-   * Answers a telemetry request, for a test that needs to hold one open. The
-   * batch is recorded either way. Left undefined, a batch is accepted at once.
-   */
   onTelemetry: ((response: ServerResponse) => void) | undefined = undefined;
 
   #waiting: (() => void)[] = [];
@@ -77,9 +73,12 @@ export class FakeRopia {
    * Answers a stream request, so the client sees a stream it can read.
    *
    * @param response - The response to open.
+   * @param said - What Ropia says about how fresh its newest version is.
    */
-  static open(response: ServerResponse): void {
-    response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8' });
+  static open(response: ServerResponse, said?: string): void {
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8', ...(said === undefined ? {} : { 'X-Ropia-Checked': said }),
+    });
     response.write('retry: 3000\n\n');
   }
 
