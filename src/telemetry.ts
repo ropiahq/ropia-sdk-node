@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Counted } from './evaluate.ts';
+import { Goals, isSubjectId, type ReachedGoal } from './goals.ts';
 import type { Context } from './types.ts';
 
 /** Upper bounds of the latency buckets, in microseconds. The fifteenth bucket has none. */
@@ -8,7 +9,8 @@ const BUCKETS = BOUNDS.length + 1;
 const MAX_OUTCOMES = 10_000;
 const MAX_ATTRIBUTES = 200;
 const MAX_EXPOSURES = 10_000;
-const MAX_SUBJECT_LENGTH = 200;
+/** Assignments and goals together. Each can carry a long id, and a batch has a size limit. */
+const SEND_EARLY_AT = 5_000;
 const MAX_NESTING = 8;
 const MAX_WINDOW_MS = 10 * 60_000;
 /**
@@ -54,6 +56,7 @@ export interface Batch {
   attributes: { key: string; seenCount: number; type: AttributeType }[];
   /** Present only when the application turned exposure reporting on. */
   exposures?: Exposure[];
+  goals?: ReachedGoal[];
 }
 
 const CROCKFORD = '0123456789abcdefghjkmnpqrstvwxyz';
@@ -70,13 +73,14 @@ function ulid(now: number): string {
 /**
  * Counts flag evaluations between two reports. It keeps counts, never the
  * evaluations themselves. The one identifier it can hold is the subject of an
- * experiment exposure, and only through `expose`, which the client calls
- * when the application asked for exposures to be reported.
+ * experiment, and only through `expose` and `reach`, which are called when the
+ * application asked for assignments to be reported.
  */
 export class Recorder {
   #outcomes = new Map<string, Outcome>();
   #attributes = new Map<string, number>();
   #exposures = new Map<string, Exposure>();
+  readonly #goals = new Goals();
   #contexts = 0;
   #since: number;
   readonly #names: boolean;
@@ -92,9 +96,9 @@ export class Recorder {
     this.#names = names;
   }
 
-  /** True once the window holds as many distinct outcomes as one batch may carry. */
+  /** True once the window should be sent without waiting for its time. */
   get full(): boolean {
-    return this.#outcomes.size >= MAX_OUTCOMES;
+    return this.#outcomes.size >= MAX_OUTCOMES || this.#exposures.size + this.#goals.size >= SEND_EARLY_AT;
   }
 
   /**
@@ -143,11 +147,15 @@ export class Recorder {
     if (exposure !== undefined) {
       if (exposure.variantId === variantId) exposure.lastExposedAt = at;
     }
-    else if (this.#exposures.size < MAX_EXPOSURES && subjectId.length <= MAX_SUBJECT_LENGTH) {
+    else if (this.#exposures.size < MAX_EXPOSURES && isSubjectId(subjectId)) {
       const exposed: Exposure = { exposureUnit, firstExposedAt: at, flagKey, lastExposedAt: at, subjectId, variantId };
       if (runId !== '') exposed.runId = runId;
       this.#exposures.set(id, exposed);
     }
+  }
+
+  reach(goal: string, runId: string, subjectId: string, now: number): void {
+    this.#goals.add(goal, runId, subjectId, now);
   }
 
   /**
@@ -182,7 +190,7 @@ export class Recorder {
   take(now: number, rulesetVersion: number | null): Batch | undefined {
     const since = this.#since;
     this.#since = now;
-    if (this.#outcomes.size === 0) return undefined;
+    if (this.#outcomes.size === 0 && this.#goals.size === 0) return undefined;
     const batch: Batch = {
       batchId: ulid(now),
       rulesetVersion,
@@ -203,6 +211,7 @@ export class Recorder {
       batch.exposures = [...this.#exposures.values()];
       this.#exposures = new Map();
     }
+    if (this.#goals.size > 0) batch.goals = this.#goals.take();
     this.#outcomes = new Map();
     this.#attributes = new Map();
     this.#contexts = 0;
