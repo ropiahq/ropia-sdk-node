@@ -168,9 +168,6 @@ test('gathers no attribute name at all unless the application asked for one', as
   };
   const ropia = fake.client();
   await ropia.connect();
-  // One request checking fifty flags carries one context fifty times, so a
-  // key is as often seen as anything in that context can be. How often a name
-  // turns up says nothing about whether it is a person.
   const context = { country: 'DE', members: { 'alice@example.com': true } };
   Object.defineProperty(context, 'ownerEmail', { value: 'alice@example.com', enumerable: false });
   for (let i = 0; i < 50; i++) ropia.isOn('checkout', context);
@@ -228,9 +225,6 @@ test('answers rather than throwing when the context itself throws', async () => 
     get targetId(): string { throw new Error('boom'); },
   };
 
-  // The guarantee is that an answer comes back at all. A flag that cannot be
-  // decided answers its own configured fallback, which is what a ruleset this
-  // SDK could not read already does.
   assert.equal(typeof ropia.isOn('checkout', hostile, false), 'boolean');
   assert.equal(ropia.isOnDetail('checkout', hostile, false).reason, 'ERROR');
   assert.equal(ropia.isOn('nothing-here', hostile, true), true);
@@ -360,9 +354,6 @@ test('counts are reported against the ruleset that produced them', async () => {
 
   await ropia.close();
 
-  // One window per version, each saying which rules produced it. Both
-  // observations in one batch would file an answer against rules that could
-  // not have produced it.
   const filed = fake.server.batches.map(({ batch }) => [
     batch.rulesetVersion,
     batch.evaluations.map(e => `${e.flagKey}=${e.value}`).join(','),
@@ -399,10 +390,6 @@ test('a window that closed on a change is reported even while an older send is s
 });
 
 test('an assignment Ropia could not attribute to a run is not reported at all', async () => {
-  // A ruleset from before runs were named. The variant is still assigned and
-  // still answered; only the record is withheld, because Ropia could file it
-  // against whichever experiment is live when it lands rather than the one it
-  // happened in.
   const experiment = {
     exposureUnit: 'user_id',
     variants: [{ id: 'control', trafficPercent: 50 }, { id: 'variant-b', trafficPercent: 50 }],
@@ -442,9 +429,6 @@ test('a report that completes removes itself, not whatever is first by then', as
   void ropia.flush();
   await until(() => release !== undefined, 'the first report to be in flight');
 
-  // Versions 2 to 12 are counted while it waits. Each change closes a window,
-  // and the retention limit drops the oldest held, which is version 1.s,
-  // the one still being sent.
   const stream = await fake.server.stream(1);
   for (let version = 2; version <= 12; version++) {
     stream.send('ruleset', seal(version, { flags: [flag('checkout', version % 2 === 0)] }), version);
