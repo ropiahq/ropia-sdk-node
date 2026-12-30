@@ -1,6 +1,7 @@
 import type { RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type FlagResult, type Frozen, type Result } from './evaluate.ts';
 import { deviceAnswers, type DeviceAnswer, type DeviceAnswers, type DeviceAnswersOptions } from './device-answers.ts';
+import { decideAllowed, type AllowedOptions, type AllowedResult } from './allowed.ts';
 import { decideKillSwitch, type KillSwitchOptions, type KillSwitchResult } from './kill-switch.ts';
 import { RulesAge } from './rules-age.ts';
 import { signContext, type SignedContextOptions } from './signed-context.ts';
@@ -173,12 +174,16 @@ export class Ropia {
   }
 
   /** Denied while unknown. */
-  isAllowed(key: string, context?: Context): boolean {
-    return this.isAllowedDetail(key, context).value;
+  isAllowed(key: string, context?: Context, options?: AllowedOptions): boolean {
+    return this.isAllowedDetail(key, context, options).value;
   }
 
-  /** Takes the same arguments as {@link isAllowed}, and also gives the `reason`. */
-  isAllowedDetail(key: string, context?: Context): Result {
+  /** Like {@link isAllowed}, with the reason and how old the rules are. */
+  isAllowedDetail(key: string, context?: Context, options?: AllowedOptions): AllowedResult {
+    return decideAllowed(this.#entitlement(key, context), this.#rulesAge.ms(this.#evaluator?.document), options);
+  }
+
+  #entitlement(key: string, context: Context | undefined): Result {
     const evaluator = this.#evaluator;
     if (evaluator === null) return { value: false, reason: 'NOT_FOUND' };
     // As in {@link configDetail}: a context that throws must not throw out of
