@@ -139,34 +139,29 @@ test('downloads an announced ruleset from where it is published, without its cre
   assert.ok(fetched.headers.authorization);
 });
 
-test('a polling client asks Ropia once and then reads what is published', async () => {
-  fake.server.published.set('tok/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:00:00.123Z', url: fake.baseUrl + '/cdn/tok/4.json', version: 4 }));
+test('a polling client asks Ropia what is newest and downloads that from where it is published', async () => {
+  let version = 4;
   fake.server.published.set('tok/4.json', seal(4, { flags: [flag('checkout', true)] }));
   fake.server.onDelivery = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' })
-    .end(JSON.stringify({ version: 4, documentUrl: fake.baseUrl + '/cdn/tok/4.json', pointerUrl: fake.baseUrl + '/cdn/tok/current.json', pointerMaxAgeSeconds: 10 }));
+    .end(JSON.stringify({ version, documentUrl: fake.baseUrl + `/cdn/tok/${version}.json`, pointerUrl: null, pointerMaxAgeSeconds: 10 }));
   const ropia = fake.client({ updates: 'poll', pollIntervalMs: 10 });
   assert.equal(await ropia.connect(), true);
   assert.equal(ropia.isOn('checkout'), true);
+  await until(() => fake.server.deliveries.length >= 3, 'more polls');
+  assert.equal(fake.server.downloads.length, 1, 'a version already held is not downloaded again');
 
   fake.server.published.set('tok/5.json', seal(5, { flags: [flag('checkout', false)] }));
-  fake.server.published.set('tok/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:05:00.000Z', url: fake.baseUrl + '/cdn/tok/5.json', version: 5 }));
+  version = 5;
   await until(() => ropia.status.version === 5, 'the next published version');
   assert.equal(ropia.isOn('checkout'), false);
-  assert.equal(fake.server.deliveries.length, 1);
   assert.equal(fake.server.fetches.length, 0);
   assert.equal(fake.server.streams.length, 0);
   assert.ok(fake.server.downloads.every(request => request.headers.authorization === undefined));
 
-  // The path is replaced: the client takes that round from Ropia and asks where to read next.
-  fake.server.published.clear();
-  fake.server.published.set('new/current.json', JSON.stringify({ publishedAt: '2026-11-04T10:06:00.000Z', url: fake.baseUrl + '/cdn/new/6.json', version: 6 }));
-  fake.server.published.set('new/6.json', seal(6, { flags: [flag('checkout', true)] }));
-  fake.server.onFetch = (_, response) => response.writeHead(304).end();
-  fake.server.onDelivery = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' })
-    .end(JSON.stringify({ version: 6, documentUrl: fake.baseUrl + '/cdn/new/6.json', pointerUrl: fake.baseUrl + '/cdn/new/current.json', pointerMaxAgeSeconds: 10 }));
-  await until(() => ropia.status.version === 6, 'the version under the new path');
-  assert.equal(fake.server.deliveries.length, 2);
-  assert.ok(fake.server.fetches.length >= 1);
+  fake.server.onFetch = (_, response) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(seal(6, { flags: [flag('checkout', true)] }));
+  version = 6;
+  await until(() => ropia.status.version === 6, 'a version whose published copy is late');
+  assert.equal(ropia.isOn('checkout'), true);
 });
 
 test('refuses a patch worked out from a different document at the version held', async () => {
@@ -224,6 +219,13 @@ test('proves what it holds after enough patches, and says so when it differs', a
   // Put right, not merely reported.
   assert.equal(ropia.isOn('checkout'), false, 'it kept answering from rules nobody else had');
   assert.equal(ropia.status.version, 24);
+  stream.send('heartbeat', '{"version":25}');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(ropia.status.connected, false, 'it is missing a change');
+  // The stream was never lost, so the next sign of life has to say so.
+  stream.send('heartbeat', '{"version":24}');
+  await until(() => ropia.status.connected, 'the repaired process to count as connected');
+  assert.equal(ropia.status.lastError, null);
   await ropia.close();
 });
 
@@ -348,9 +350,6 @@ test('a whole document at the version held repairs rules a patch got wrong', asy
   stream.send('ruleset-patch', patch(5, { flags: { remove: [], set: [flag('checkout', true)] } }), 5);
   await until(() => ropia.isOn('checkout'), 'the patch');
 
-  // Ropia sends the whole document for the version this process already
-  // holds, and it says something else. The document is the one with a
-  // checksum over its own text, so it wins.
   stream.send('ruleset', seal(5, { flags: [flag('checkout', false)] }), 5);
   await until(() => !ropia.isOn('checkout'), 'the correction', 4000);
   assert.equal(errors.some(e => e.code === 'RULESET_DIVERGED'), true, 'the difference should be said out loud');
