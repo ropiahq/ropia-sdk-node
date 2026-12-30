@@ -56,9 +56,6 @@ test('context keys that shadow Object.prototype are not attributes', () => {
 });
 
 test('decides a flag that many others depend on once, not once per path to it', () => {
-  // Each flag depends on the two before it, so every one is reachable by many
-  // routes. Walking each route separately doubles the work per flag added;
-  // forty flags that way does not finish in any useful time.
   const flags = [];
   for (let i = 0; i < 40; i++) {
     const f = flag('f' + i, true) as Record<string, unknown>;
@@ -77,9 +74,6 @@ test('decides a flag that many others depend on once, not once per path to it', 
 });
 
 test('a prerequisite cycle still ends, and is not remembered as an answer', () => {
-  // a depends on b, b depends on a. Whichever is asked for first, the other is
-  // cut off as already being decided, and neither answer may be kept: it is
-  // true of how the flag was reached, not of the context.
   const a = flag('a', true) as Record<string, unknown>;
   const b = flag('b', true) as Record<string, unknown>;
   a['prerequisiteFlagKeys'] = ['b'];
@@ -91,10 +85,6 @@ test('a prerequisite cycle still ends, and is not remembered as an answer', () =
 });
 
 test('a segment reached twice answers by where it is reached from, not by which came first', () => {
-  // The leaf matches. The root reaches it directly, and again through a chain
-  // one level too long. What was worked out near the top may not be reused
-  // where the way to it is too deep, or the order of the references would
-  // decide the answer.
   const leaf = { id: 'leaf', referencedSegmentIds: [], rules: [{ id: 's', match: 'all', name: 's',
     conditions: [{ attribute: 'country', ignoreCase: false, operator: 'equals', value: 'DE' }] }] };
   const chain: Record<string, unknown>[] = [];
