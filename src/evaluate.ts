@@ -660,6 +660,17 @@ export class Evaluator {
     return { unit: experiment.exposureUnit, subjectId, runId: experiment.runId ?? '' };
   }
 
+  /** The running experiments that measure a goal, with the id each one splits this context by. */
+  measuring(goal: string, context: Context | null | undefined): { runId: string; subjectId: string }[] {
+    const found = [];
+    for (const { experiment } of this.flags.values()) {
+      if (goal === '' || experiment?.goal !== goal || !experiment.runId) continue;
+      const subjectId = this.for(context).subject(experiment.exposureUnit);
+      if (subjectId !== undefined) found.push({ runId: experiment.runId, subjectId });
+    }
+    return found;
+  }
+
   /** A config's value for the context's target, or `fallback` when the config is not in the document. */
   config<T>(key: string, context: Context | null | undefined, fallback: T): ConfigResult<T> {
     return this.for(context).config(key, fallback);
