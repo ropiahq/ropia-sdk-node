@@ -120,6 +120,7 @@ Every SDK provides these, named exactly this way.
 | `isAllowed(key, context?, denyUnlessCheckedWithinMs?)` | whether this context may use the entitlement | `false` |
 | `isKilled(key, blockUnlessCheckedWithinMs?)` | whether the guarded path is blocked | `false`, or `true` where that limit is given |
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse |
+| `track(goal, context)` | nothing: records that this user reached an experiment's goal | records nothing |
 
 Each of the first three has a `…Detail` twin taking the same arguments and
 returning the value plus its reason: `isOnDetail`, `configDetail`,
@@ -178,6 +179,13 @@ holds, never something an SDK checks against what arrives. A config value is
 handed out shared and frozen, and is typed read-only wherever the language can
 say so.
 
+**`track` is for servers.** It sends nothing unless `recordExperimentAssignments`
+is on and an experiment in the ruleset has that `goal` and a `runId`. Then it
+sends `{ goal, reachedAt, runId, subjectId }` in the batch's `goals`, with the
+id that experiment splits by, once for each subject and run in a batch. A batch
+may hold goals and no evaluations. It never throws. SDKs on a user's device do
+not have it, because anyone can fake what a device sends.
+
 **Use `isOnDetail` for a flag behind an experiment.** `isOn` returns a
 boolean and nothing else, so a call site cannot tell an experiment from a
 rollout, and the same line of code is correct for both. That is right for a
@@ -218,7 +226,7 @@ key Ropia does not know and one it could not decide.
 | `updates` | `'stream'` or `'poll'`. The default is whichever the language can actually hold: `'stream'` where a process outlives a request, `'poll'` where it does not, as in PHP-FPM |
 | `reportUsage` | report how often each flag was checked. On by default |
 | `reportAttributeNames` | report the names and types of the attributes contexts carry, never their values. Off by default, because a context key can itself be an end-user id |
-| `recordExperimentAssignments` | report which subject got which variant. Off by default, because it carries end-user ids |
+| `recordExperimentAssignments` | report which subject got which variant, and who reached its goal. Off by default, because it carries end-user ids |
 
 ### Status
 
