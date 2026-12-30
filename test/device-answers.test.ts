@@ -89,7 +89,7 @@ test('entitlements are decided for the context, like any other check', () => {
   const pro = (context: Context) => present(present(answers(everything, context).entitlements, 'entitlements')['pro_reports'], 'pro_reports');
   assert.equal(pro({ plan: 'Pro' }).value, true);
   assert.equal(pro({ plan: 'Free' }).value, false);
-  assert.equal(pro({}).reason, 'PLAN_UNKNOWN');
+  assert.equal(pro({}).reason, 'PLAN_MISSING');
 });
 
 // A page told nothing is better than a page told an empty object, which is
@@ -193,5 +193,5 @@ test('when they were made is written the way Ropia writes it', () => {
 test('no context at all still answers, with what can be decided without one', () => {
   const given = answers(everything);
   assert.equal(present(given.flags['checkout'], 'checkout').value, true);
-  assert.equal(present(present(given.entitlements, 'entitlements')['pro_reports'], 'pro_reports').reason, 'PLAN_UNKNOWN');
+  assert.equal(present(present(given.entitlements, 'entitlements')['pro_reports'], 'pro_reports').reason, 'PLAN_MISSING');
 });
