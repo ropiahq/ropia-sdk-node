@@ -31,6 +31,8 @@ export interface ReporterOptions {
   version: () => number | null;
   /** Which subject an experiment assigned by, when assignments are reported. */
   exposure: (key: string, context?: Context) => { unit: string; subjectId: string; runId: string } | undefined;
+  /** The running experiments that measure a goal, with who each one says reached it. */
+  measuring: (goal: string, context?: Context) => { runId: string; subjectId: string }[];
 }
 
 /**
@@ -88,6 +90,15 @@ export class Reporter {
     if (recorder.full) void this.flush();
   }
 
+  /** Records who reached a goal, where the application asked for assignments to be reported. */
+  reached(goal: string, context?: Context): void {
+    if (!this.#options.recordAssignments) return;
+    const recorder = this.#window();
+    if (recorder === null) return;
+    for (const { runId, subjectId } of this.#options.measuring(goal, context)) recorder.reach(goal, runId, subjectId, Date.now());
+    if (recorder.full) void this.flush();
+  }
+
   /**
    * Counts one flag that a set of device answers included, so a page built on
    * this server shows in the console like anything else that asked.
@@ -103,21 +114,24 @@ export class Reporter {
   }
 
   /**
-   * Adds one count to the open window, ending that window first where the
-   * rules changed under it.
+   * Adds one count to the open window.
    *
    * @returns The recorder it went into, or null once counting has stopped.
    */
   #count(key: string, result: Counted, micros: number, context?: Context): Recorder | null {
+    const recorder = this.#window();
+    recorder?.record(key, result, micros, context);
+    return recorder;
+  }
+
+  /** The open window, ending the last one first where the rules changed under it. */
+  #window(): Recorder | null {
     if (this.#recorder === null) return null;
     // A batch says which rules produced its counts, so the window ends where
     // the rules changed. A few map handovers, no network: safe on this path.
     const version = this.#options.version();
     if (version !== this.#counting) this.#rotate(version);
-    const recorder = this.#recorder;
-    if (recorder === null) return null;
-    recorder.record(key, result, micros, context);
-    return recorder;
+    return this.#recorder;
   }
 
   /**
