@@ -84,7 +84,7 @@ if (maintenance.refuseRequests) {
 | --- | --- | --- |
 | `isOn(key, context?, whenUnknown = false)` | `true` or `false` | `whenUnknown` |
 | `config(key, whenUnknown, context?)` | the setting's value | `whenUnknown` |
-| `isAllowed(key, context?)` | `true` or `false` | `false` |
+| `isAllowed(key, context?, options?)` | `true` or `false` | `false` |
 | `isKilled(key, options?)` | `true` while the switch is on | `false`, so the path is not blocked, or `true` where a limit is given |
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse requests |
 
@@ -127,6 +127,18 @@ need to tell the two cases apart.
 
 `isAllowed` has no fallback argument of its own. An entitlement that cannot be
 decided, or that Ropia has never heard of, is denied.
+
+The SDK keeps answering from the rules it has when it cannot reach Ropia, so
+someone whose access you took away can still be allowed until it can. Where that
+matters, say how recently Ropia must have been heard from:
+
+```ts
+if (!ropia.isAllowed('exports', context, { denyUnlessCheckedWithinMs: 60_000 })) return forbidden();
+```
+
+It is then refused, with the reason `RULES_TOO_OLD`, unless Ropia said in the
+last minute that these are the newest rules. `isAllowedDetail` also gives
+`rulesAgeMs`.
 
 ## The facts your app sends
 
@@ -235,7 +247,7 @@ process between polls, a kill switch included.
 
 To put many processes behind one connection, run `ropia-relay` inside your own
 network. Give each process the relay's address as `baseUrl`, with the same
-credential the relay uses. Work that uses `blockUnlessCheckedWithinMs` needs a
+credential the relay uses. Work that uses `blockUnlessCheckedWithinMs` or `denyUnlessCheckedWithinMs` needs a
 relay from 0.2.0: an older one does not say when it last heard from Ropia.
 
 ## Status and events
