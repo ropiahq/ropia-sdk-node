@@ -79,6 +79,7 @@ export class Ropia {
         reportAttributeNames: settled.reportAttributeNames,
         version: () => this.#evaluator?.document.version ?? null,
         exposure: (key, context) => this.#evaluator?.exposure(key, context),
+        measuring: (goal, context) => this.#evaluator?.measuring(goal, context) ?? [],
       });
     }
   }
@@ -204,6 +205,22 @@ export class Ropia {
   isKilledDetail(key: string, options?: KillSwitchOptions): KillSwitchResult {
     const known = this.#evaluator?.killSwitch(key) ?? { value: false, reason: 'NOT_FOUND' };
     return decideKillSwitch(known, this.#rulesAge.ms(this.#evaluator?.document), options);
+  }
+
+  /**
+   * Says this user reached a goal, so the console can show which variant of an
+   * experiment did better. Sends nothing unless `recordExperimentAssignments`
+   * is on and a running experiment measures this goal.
+   *
+   * @param goal - The goal's key, as the experiment shows it.
+   * @param context - The same facts, with the same id, as the flag was checked with.
+   */
+  track(goal: string, context: Context): void {
+    try {
+      this.#reporter?.reached(goal, context);
+    } catch {
+      // A context that throws must not fail the signup or payment it describes.
+    }
   }
 
   /** Whether requests should be refused now, and what to answer them with. */
