@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { applyPatch, parseDocument, parsePatch, RulesetError, sameRules, type RulesetDocument } from './document.ts';
 import { RopiaError, rejection } from './errors.ts';
 import { addressAllowed, type Settled } from './options.ts';
+import { CHECKED_HEADER, clocksParted, isElsewhere, now, type Moment } from './rules-age.ts';
 import { EventParser, type ServerEvent } from './sse.ts';
 
 const FETCH_TIMEOUT_MS = 15_000;
@@ -54,6 +55,7 @@ export interface FeedHost {
   held(): RulesetDocument | undefined;
   /** A ruleset newer than the one held. */
   adopt(document: RulesetDocument): void;
+  checked(said: unknown, asked: Moment): void;
   /** Contact with Ropia succeeded. */
   online(): void;
   /** Contact with Ropia was lost. */
@@ -72,8 +74,6 @@ export class Feed {
   #version = 0;
   /** Whether the next stream may resume from the held version. */
   #resume = true;
-  /** Where a polling client asks which version is newest: unknown, not offered (null), or the CDN's URL. */
-  #pointerUrl: string | null | undefined;
 
   readonly #streamUrl: string;
   readonly #rulesetUrl: string;
@@ -95,12 +95,7 @@ export class Feed {
   #proofFailures = 0;
   /** No proof starts before this time, so repeated failures do not try again on every change. */
   #proveNotBefore = 0;
-  /**
-   * Which run of this feed is current. It moves when the credential starts
-   * reading another environment, whose versions begin again from one, and
-   * when the feed stops. Work started under an earlier one is turned away
-   * rather than applied to this one.
-   */
+  /** Moves on an environment change or a stop, so work from an earlier run is turned away. */
   #generation = 0;
 
   constructor(settled: Settled, signal: AbortSignal, host: FeedHost) {
@@ -204,12 +199,13 @@ export class Feed {
    * Parses a ruleset document and takes it into use.
    *
    * @param text - A document as Ropia or the CDN sent it.
+   * @returns False when it is older than the one held, which stays in use.
    * @throws RopiaError With code `RULESET_REJECTED` when it cannot be read or
    * its checksum does not match. Resuming is turned off first, so the next
    * stream is sent the whole document rather than a patch onto a version this
    * process never managed to hold.
    */
-  #load(text: string): void {
+  #load(text: string): boolean {
     let document;
     try {
       document = parseDocument(text);
@@ -219,7 +215,9 @@ export class Feed {
     }
     // Only a document that became the rules in use proves anything about them;
     // one ignored for being older leaves unchecked patches answering.
-    if (this.#install(document)) this.#sinceProved = 0;
+    const installed = this.#install(document);
+    if (installed) this.#sinceProved = 0;
+    return installed;
   }
 
   /**
@@ -287,17 +285,21 @@ export class Feed {
   async #fetch(): Promise<void> {
     const headers: Record<string, string> = { ...this.#headers, Accept: 'application/json' };
     if (this.#version > 0) headers['If-None-Match'] = `"${this.#version}"`;
+    const asked = now();
     const response = await fetch(this.#rulesetUrl, {
       headers,
       redirect: 'error',
       signal: AbortSignal.any([this.#signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
     });
+    const said = response.headers.get(CHECKED_HEADER);
+    const elsewhere = isElsewhere(said, this.#held());
+    if (elsewhere) this.#moved();
     if (response.status === 304) {
       await response.body?.cancel();
-      return;
-    }
-    if (response.status !== 200) throw await rejection(response);
-    this.#load(await response.text());
+      if (elsewhere) return this.#fetch();
+    } else if (response.status !== 200) throw await rejection(response);
+    else this.#load(await response.text());
+    this.#host.checked(said, asked);
   }
 
   /**
@@ -438,47 +440,35 @@ export class Feed {
     await this.#fetch();
   }
 
-  /**
-   * One round of a client that holds no stream. It asks Ropia once where
-   * rulesets are published, then asks there; it comes back to Ropia only when
-   * that stops answering, or when nothing is published.
-   */
   async #poll(): Promise<void> {
-    if (this.#pointerUrl === undefined) {
-      const response = await fetch(this.#deliveryUrl, {
-        headers: { ...this.#headers, Accept: 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.any([this.#signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
-      });
-      if (response.status === 404) {
-        // A server from before delivery existed.
-        await response.body?.cancel();
-        this.#pointerUrl = null;
-      } else if (response.status !== 200) {
-        throw await rejection(response);
-      } else {
-        const delivery = (await response.json()) as { pointerUrl?: unknown };
-        this.#pointerUrl = typeof delivery.pointerUrl === 'string' ? delivery.pointerUrl : null;
-      }
+    const asked = now();
+    const response = await fetch(this.#deliveryUrl, {
+      headers: { ...this.#headers, Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.any([this.#signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+    });
+    if (response.status === 404) {
+      // A relay, or a server from before delivery existed.
+      await response.body?.cancel();
+      return this.#fetch();
     }
-    if (this.#pointerUrl === null) return this.#fetch();
-    try {
-      const response = await this.#published(this.#pointerUrl);
-      if (response.status !== 200) {
-        await response.body?.cancel();
-        throw new RopiaError('DOWNLOAD_FAILED', `The published pointer answered ${response.status}.`, { status: response.status });
-      }
-      const pointer = (await response.json()) as { url?: unknown; version?: unknown };
-      if (typeof pointer.version !== 'number' || typeof pointer.url !== 'string') {
-        throw new RopiaError('PROTOCOL', 'The published pointer could not be read.');
-      }
-      if (pointer.version > this.#version) await this.#download(pointer.url);
-    } catch (cause) {
-      if (this.#host.closed()) throw cause;
-      // The path may have been replaced. Ask Ropia again next round, and take this one from it.
-      this.#pointerUrl = undefined;
-      await this.#fetch();
-    }
+    if (response.status !== 200) throw await rejection(response);
+    const delivery = (await response.json()) as { documentUrl?: unknown; version?: unknown };
+    if (typeof delivery.documentUrl !== 'string' || typeof delivery.version !== 'number') return this.#fetch();
+    const said = response.headers.get(CHECKED_HEADER);
+    if (isElsewhere(said, this.#held())) this.#moved();
+    if (delivery.version > this.#version) await this.#take(delivery.documentUrl);
+    this.#host.checked(said, asked);
+  }
+
+  #held(): RulesetDocument | undefined {
+    return this.#version > 0 ? this.#host.held() : undefined;
+  }
+
+  #moved(): void {
+    this.#version = 0;
+    this.#resume = false;
+    this.#generation++;
   }
 
   /**
@@ -501,6 +491,7 @@ export class Feed {
       const headers: Record<string, string> = { ...this.#headers, Accept: 'text/event-stream' };
       if (this.#resume && this.#version > 0) headers['Last-Event-ID'] = String(this.#version);
       this.#resume = true;
+      const asked = now();
       const response = await fetch(this.#streamUrl, {
         headers,
         redirect: 'error',
@@ -510,6 +501,13 @@ export class Feed {
       if (response.body === null || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
         await response.body?.cancel();
         throw new RopiaError('PROTOCOL', 'Ropia did not answer with an event stream.');
+      }
+
+      const said = response.headers.get(CHECKED_HEADER);
+      if (isElsewhere(said, this.#held())) {
+        // A version means nothing between environments, so the one held cannot be resumed from.
+        this.#moved();
+        return 0;
       }
 
       const events: ServerEvent[] = [];
@@ -526,16 +524,19 @@ export class Feed {
           switch (event.event) {
             case 'ruleset':
               this.#load(event.data);
+              this.#host.checked(said, asked);
               behind = 0;
               this.#host.online();
               healthy();
               break;
             case 'ruleset-current':
+              this.#host.checked(said, asked);
               this.#host.online();
               healthy();
               break;
             case 'ruleset-available':
               await this.#take(payload(event)['url']);
+              this.#host.checked(said, asked);
               behind = 0;
               this.#host.online();
               healthy();
@@ -569,6 +570,7 @@ export class Feed {
               }
               behind = 0;
               this.#sinceProved++;
+              this.#host.checked(said, asked);
               this.#host.online();
               healthy();
               // Started, not waited for: the next patch, heartbeat or revoked
@@ -576,24 +578,28 @@ export class Feed {
               this.#maybeProve();
               break;
             }
-            case 'heartbeat':
+            case 'heartbeat': {
+              // `checked` is counted from `asked`, so once the clocks part a new stream is needed.
+              if (clocksParted(asked)) return Math.random() * this.#retryBase;
+              const beat = payload(event);
+              const named = Number(beat['version']);
               // Twice in a row rules out a ruleset that is merely on its way.
-              behind = Number(payload(event)['version']) > this.#version ? behind + 1 : 0;
+              behind = named > this.#version ? behind + 1 : 0;
               if (behind >= 2) {
                 this.#resume = false;
                 return 0;
               }
+              if (behind === 0) this.#host.online();
+              this.#host.checked(beat['checked'], asked);
+              healthy();
               break;
+            }
             case 'credential-revoked': {
               const reason = String(payload(event)['reason'] ?? 'revoked');
               if (reason !== 'environment-changed') {
                 throw new RopiaError('CREDENTIAL_REVOKED', `This credential is no longer valid (${reason}).`, { fatal: true });
               }
-              // The next ruleset belongs to another environment with its own
-              // versions, so anything in flight is no longer about this feed.
-              this.#version = 0;
-              this.#resume = false;
-              this.#generation++;
+              this.#moved();
               return 0;
             }
             case 'reconnect': {
