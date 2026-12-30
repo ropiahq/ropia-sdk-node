@@ -42,6 +42,7 @@ export interface Rollout {
 
 export interface Experiment {
   exposureUnit: string;
+  goal?: string;
   /** Which run of this experiment the ruleset was built for. */
   runId?: string;
   variants: { id: string; trafficPercent: number }[];
