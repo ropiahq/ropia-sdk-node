@@ -1,6 +1,8 @@
 import type { RulesetDocument } from './document.ts';
 import { Evaluator, type ConfigResult, type FlagResult, type Frozen, type Result } from './evaluate.ts';
 import { deviceAnswers, type DeviceAnswer, type DeviceAnswers, type DeviceAnswersOptions } from './device-answers.ts';
+import { decideKillSwitch, type KillSwitchOptions, type KillSwitchResult } from './kill-switch.ts';
+import { RulesAge } from './rules-age.ts';
 import { signContext, type SignedContextOptions } from './signed-context.ts';
 import { Reporter } from './reporter.ts';
 import { RopiaError } from './errors.ts';
@@ -21,6 +23,7 @@ const NOT_IN_MAINTENANCE: Maintenance = Object.freeze({ refuseRequests: false, m
 export class Ropia {
   #evaluator: Evaluator | null = null;
   #maintenance: Maintenance = NOT_IN_MAINTENANCE;
+  readonly #rulesAge = new RulesAge();
   readonly #device: RopiaOptions['device'];
 
   #reporter: Reporter | null = null;
@@ -28,11 +31,7 @@ export class Ropia {
   readonly #connectTimeout: number;
 
   readonly #lifetime = new AbortController();
-  /**
-   * Ends the feed on its own, before the last report is sent. They cannot
-   * share one: closing has to stop rulesets being taken into use at once,
-   * while the report that follows still needs a live request to go out on.
-   */
+  /** Separate from #lifetime, so close() can stop the feed and still send the last report. */
   readonly #feedLifetime = new AbortController();
   readonly #feed: Feed;
   #task: Promise<void> | undefined;
@@ -65,6 +64,7 @@ export class Ropia {
       closed: () => this.#closed,
       held: () => this.#evaluator?.document,
       adopt: document => this.#adopt(document),
+      checked: (said, asked) => this.#rulesAge.take(said, asked, this.#evaluator?.document),
       online: () => this.#online(),
       offline: () => void (this.#connected = false),
       failed: error => this.#failed(error),
@@ -90,9 +90,11 @@ export class Ropia {
    * says why; closing the client resolves it false too, which is no failure
    * and sets nothing. It never rejects: an application starts whether or not
    * Ropia is reachable.
+   *
+   * Call it again after a false to ask whether a ruleset has arrived since.
    */
   connect(): Promise<boolean> {
-    if (this.#startup !== undefined) return this.#startup;
+    if (this.#startup !== undefined) return this.#evaluator === null ? this.#startup : Promise.resolve(true);
     if (this.#closed) return Promise.resolve(false);
     this.#startup = new Promise<boolean>(resolve => {
       const timer = setTimeout(() => {
@@ -188,10 +190,15 @@ export class Ropia {
     }
   }
 
-  /** True only while the kill switch is known and triggered: an unknown switch lets the path run. */
-  isKilled(key: string): boolean {
-    const evaluator = this.#evaluator;
-    return evaluator !== null && evaluator.killSwitch(key).value;
+  /** Whether the path is blocked. An unknown switch lets it run, unless you pass a limit. */
+  isKilled(key: string, options?: KillSwitchOptions): boolean {
+    return this.isKilledDetail(key, options).value;
+  }
+
+  /** Like {@link isKilled}, with the reason and how old the rules are. */
+  isKilledDetail(key: string, options?: KillSwitchOptions): KillSwitchResult {
+    const known = this.#evaluator?.killSwitch(key) ?? { value: false, reason: 'NOT_FOUND' };
+    return decideKillSwitch(known, this.#rulesAge.ms(this.#evaluator?.document), options);
   }
 
   /** Whether requests should be refused now, and what to answer them with. */
@@ -222,7 +229,11 @@ export class Ropia {
       throw new Error('No rules have arrived yet. Await connect() before asking for device answers.');
     }
     const started = performance.now();
-    const answers = deviceAnswers(evaluator, evaluator.document.version, context, options);
+    const answers = {
+      ...deviceAnswers(evaluator, evaluator.document.version, context, options),
+      rulesAgeMs: this.#rulesAge.ms(evaluator.document),
+      rulesCheckedAt: this.#rulesAge.checkedAt(evaluator.document),
+    };
     this.#countDeviceAnswers(answers.flags, (performance.now() - started) * 1000, context);
     return answers;
   }
@@ -281,6 +292,7 @@ export class Ropia {
       closed: this.#closed,
       version: document?.version ?? null,
       publishedAt: document?.publishedAt ?? null,
+      checkedAt: this.#rulesAge.checkedAt(document),
       lastError: this.#lastError,
     };
   }
