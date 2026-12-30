@@ -20,6 +20,7 @@ function canonical(value: unknown): string {
 
 /** The collections a test wants to put in a document. Anything left out is empty. */
 export interface Content {
+  environmentKey?: string;
   flags?: unknown[];
   configs?: unknown[];
   entitlements?: unknown[];
