@@ -117,7 +117,7 @@ Every SDK provides these, named exactly this way.
 | --- | --- | --- |
 | `isOn(key, context?, whenUnknown = false)` | whether this flag is on for this context | `whenUnknown` |
 | `config(key, whenUnknown, context?)` | the config's value | `whenUnknown` |
-| `isAllowed(key, context?)` | whether this context may use the entitlement | `false` |
+| `isAllowed(key, context?, denyUnlessCheckedWithinMs?)` | whether this context may use the entitlement | `false` |
 | `isKilled(key, blockUnlessCheckedWithinMs?)` | whether the guarded path is blocked | `false`, or `true` where that limit is given |
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse |
 
@@ -134,7 +134,7 @@ and an application that would rather stop than guess passes
 and was confirmed that recently answers false. A triggered switch answers true
 at any age. The reasons are `KILL_SWITCH`, `NOT_FOUND` and `RULES_TOO_OLD`. It
 is one option, not a fallback and an age, because either alone leaves a way to
-run on a guess. A limit that is not a number blocks.
+run on a guess. A limit that is not a number blocks, or is a type error in PHP.
 
 **Confirmed means Ropia said so, and never that something arrived.** Rules can
 arrive from a relay that is cut off, from a published copy that is late, or in
@@ -165,6 +165,13 @@ request arrived. It is negative when that was known before the request came.
 
 `isAllowed` takes no fallback of its own: an entitlement that is unknown, or
 that cannot be decided, is denied in every SDK.
+
+`isAllowed` takes `denyUnlessCheckedWithinMs`, the same limit the other way
+round. An SDK that cannot reach Ropia goes on allowing what it last heard, so a
+caller who needs access to stop when it is taken away sets it. An "allowed" from
+rules confirmed longer ago than that, or never, becomes false with
+`RULES_TOO_OLD`. A refusal keeps its own reason at any age, and a limit that is
+not a number refuses, or is a type error in PHP. `isAllowedDetail` also returns `rulesAgeMs`.
 
 The type a caller gives `config` is an assertion about a value the console
 holds, never something an SDK checks against what arrives. A config value is
