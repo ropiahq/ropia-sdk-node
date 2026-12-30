@@ -271,7 +271,7 @@
         "version": 7,
         "entitlements": {
           "advanced_analytics": {
-            "reason": "PLAN_UNKNOWN",
+            "reason": "PLAN_MISSING",
             "ruleId": null,
             "value": false,
             "variantId": null
