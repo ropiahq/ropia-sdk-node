@@ -85,11 +85,23 @@ if (maintenance.refuseRequests) {
 | `isOn(key, context?, whenUnknown = false)` | `true` or `false` | `whenUnknown` |
 | `config(key, whenUnknown, context?)` | the setting's value | `whenUnknown` |
 | `isAllowed(key, context?)` | `true` or `false` | `false` |
-| `isKilled(key)` | `true` while the switch is on | `false`, so the path is not blocked |
+| `isKilled(key, options?)` | `true` while the switch is on | `false`, so the path is not blocked, or `true` where a limit is given |
 | `maintenance()` | `{ refuseRequests, message, httpResponse, retryAfterSeconds }` | does not refuse requests |
 
 The answer is unknown in two cases: no rules have arrived yet, or the key is
 not in them. In both the `reason` is `NOT_FOUND`.
+
+`isKilled` answers `false` both for a switch that is off and for one it does
+not know. For work you would rather stop than run by mistake, say how recently
+Ropia must have been heard from:
+
+```ts
+if (ropia.isKilled('ks_payouts', { blockUnlessCheckedWithinMs: 60_000 })) return tryAgainLater();
+```
+
+That path runs only when Ropia has said, in the last minute, that the switch
+exists and is off. `isKilledDetail` takes the same arguments and also gives the
+`reason` and `rulesAgeMs`, how long ago Ropia said your rules are the newest.
 
 There is a third case, and it is not the same thing. A context is your own
 object, and reading it can fail: a getter that throws, a proxy that refuses.
@@ -168,7 +180,7 @@ A flag that needs an id your context does not carry is off, with the reason
   not a working connection, and must not reset the backoff every time.
 - Maintenance mode that is set to end at a certain time ends on the SDK's own
   clock. A process that lost its connection does not stay in maintenance.
-- A credential that is refused, turned off for good, replaced or expired stops
+- A credential that is refused, revoked, replaced or expired stops
   the SDK. `status.gaveUp` turns `true`, and it keeps answering from the rules
   it holds. Give the process a working credential and restart it.
 
@@ -217,18 +229,19 @@ A kill switch or maintenance mode always arrives right away. Other changes
 arrive right away on plans with instant updates, and within about 30 seconds
 otherwise.
 
-With `updates: 'poll'` the SDK asks Ropia once where rules are published, then
-polls that address. Nothing reaches such a process between polls, a kill
-switch included.
+With `updates: 'poll'` the SDK asks Ropia every `pollIntervalMs` whether there
+is a newer version, and downloads it when there is. Nothing reaches such a
+process between polls, a kill switch included.
 
 To put many processes behind one connection, run `ropia-relay` inside your own
 network. Give each process the relay's address as `baseUrl`, with the same
-credential the relay uses.
+credential the relay uses. Work that uses `blockUnlessCheckedWithinMs` needs a
+relay from 0.2.0: an older one does not say when it last heard from Ropia.
 
 ## Status and events
 
 ```ts
-ropia.status; // { connected, gaveUp, closed, version, publishedAt, lastError }
+ropia.status; // { connected, gaveUp, closed, version, publishedAt, checkedAt, lastError }
 
 const stop = ropia.on('update', ({ version }) => log.info({ version }, 'rules'));
 ropia.on('error', error => log.warn({ code: error.code }, error.message));
@@ -296,7 +309,7 @@ never slows down or fails a check.
 | `app.instanceId` | host name and process id | Identifies this one running copy. |
 | `app.region`, `app.instanceName` | you can leave these empty | Shown in the console. `instanceName` is shown in place of `instanceId`. |
 | `baseUrl` | `https://api.ropia.co` | Set it only for a relay, or a Ropia you host. Must be `https`. Plain `http` works for this machine only, or with `allowInsecureHttp`. |
-| `environment` | you can leave this empty | The environment's slug or key. A credential for a different environment is then refused. |
+| `environment` | you can leave this empty | `production`, `staging` or `development`, or the environment's slug or key. A credential for a different environment is then refused. |
 | `updates` | `'stream'` | `'poll'` asks every `pollIntervalMs` instead of holding a connection open. For a process that cannot hold one. A kill switch then arrives with the next poll, not right away. |
 | `pollIntervalMs` | `30000` | |
 | `connectTimeoutMs` | `5000` | How long `connect()` waits before giving you `false`. |
